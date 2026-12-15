@@ -7,12 +7,12 @@
 | Раздел | Статей |
 | --- | ---: |
 | [Книги](https://professorlayton322.github.io/wiki/books.html) | 60 |
-| [Персонажи](https://professorlayton322.github.io/wiki/people.html) | 281 |
-| [Локации](https://professorlayton322.github.io/wiki/places.html) | 196 |
-| [Магия](https://professorlayton322.github.io/wiki/magic.html) | 67 |
-| [Предметы](https://professorlayton322.github.io/wiki/items.html) | 80 |
-| [Организации](https://professorlayton322.github.io/wiki/groups.html) | 40 |
-| [Все статьи](https://professorlayton322.github.io/wiki/all.html) | **724** |
+| [Персонажи](https://professorlayton322.github.io/wiki/people.html) | 295 |
+| [Локации](https://professorlayton322.github.io/wiki/places.html) | 210 |
+| [Магия](https://professorlayton322.github.io/wiki/magic.html) | 71 |
+| [Предметы](https://professorlayton322.github.io/wiki/items.html) | 86 |
+| [Организации](https://professorlayton322.github.io/wiki/groups.html) | 45 |
+| [Все статьи](https://professorlayton322.github.io/wiki/all.html) | **767** |
 
 ## С чего начать
 

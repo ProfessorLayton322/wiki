@@ -48,6 +48,11 @@ def text_links(key,text,pool,entries,link):
         if k in CAPS and m[0][0].islower():continue
         choice=aliases[k]
         is_title=bool(m.start() and text[m.start()-1]=='«')
+        # A ship and a person share this name. Only the ship is quoted.
+        if k in ('айса','айсы','айсе','айсу','айсой'):
+            wanted='e-aisa-ship' if is_title else 'e-aisa'
+            if wanted not in choice:continue
+            choice=[wanted]
         # A book and a place may have the same title. Resolve book links only in quotation marks.
         choice=sorted(choice,key=lambda t:(entries[t]['kind']=='B')!=is_title)
         other=choice[0]
