@@ -33,7 +33,7 @@ for key,r in D.items():
             source_dest.setdefault((key,n,p),aid)
     for n,p in r['ref']:
         assert eligible(n,p) and str(p) in S[n][0],(n,p,key)
-        if r['kind']!='B':back[books[n]].append(key)
+        if key!=books[n]:back[books[n]].append(key)
         marks[n][p].append(key)
 for n,(labels,found) in S.items():
     for k,p in found.items():
@@ -81,8 +81,7 @@ def quote(k):
 def prose(k,part=None):
     row=D[k]
     pool=related(k)
-    if row['kind']!='B':
-        pool+=unique(books[n] for n,p in row['ref'])
+    pool+=unique(i for i in [*row['links'],*(books[n] for n,p in row['ref'])] if D[i]['kind']=='B' and i!=k)
     return text_links(k,part or row['text'],pool,D,link)
 
 def search(big=False):
@@ -308,6 +307,8 @@ def sidebar(k,n):
             group_links+='<details><summary>Ещё '+str(len(ks)-show)+'</summary>'+', '.join(link(i) for i in sorted(ks[show:],key=namekey))+'</details>'
         groups_html+=f'<section><h3><a href="{cat(catcode)}">{heading}</a></h3><div>{group_links}</div></section>'
     also=unique(i for i in back[k] if D[i]['kind']=='B' and all(books[book]!=i for book,_ in r['ref']))
+    if r['kind']=='B':
+        also=unique(i for i in [*also,*r['links']] if D[i]['kind']=='B' and groups[D[i]['num']][0]!=groups[n][0])
     if also:
         groups_html+='<section><h3>Ещё в книгах</h3>'+''.join(link(i,cls='row') for i in also)+'</section>'
     if r['kind']=='B':

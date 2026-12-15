@@ -56,6 +56,18 @@ names={
 'v-vilnius':'Вильнюс','v-hans':r'Ганс[аеуо]?\b','v-algis':'Альгис',
 'v-jurgis':'Юргис','v-porog':r'жрец\w* Порога|культ\w* Порога',
 }
+names.update({
+'e-asylum':r'Приют\w* Безумных','e-ande':'Андэ Пу',
+'e-alliroh':r'Алотхо\b','e-magawa':r'Магахонск\w+ лес','e-henha':r'Хенха\b',
+'e-anmokari':r'Анмокари','e-rulh':r'Рулх\b','e-royalbridge':r'Королевск\w+ [Мм]ост',
+'e-greenmoons':r'Орден\w* Зел[её]ных Лун','e-heilah':r'Хейлах\b','e-helvi':r'Хелви\b',
+'e-kairena':r'Кайрен\w+ Умат','e-kenleh':r'Кенлех\b','e-gugimagon':'Гугимагон',
+'e-shihola':r'Шихол[аеыуо]','e-droopy':'Друппи','e-drima':'Дримарондо',
+'e-nen':'Неннурех','e-zehha':'Моддорок','e-mener':'Менер Гюсот','e-foxes':r'Магахонск\w+ Лис',
+'e-mantle':r'Манти\w+ Смерти','m-sphere':r'Смертн\w+ [Шш]ар','m-name':r'Истинн\w+ [Ии]м[яе]',
+'m-exchange':r'Обмен\w* Ульвиара','m-step':r'Шаг\w* Муммар','m-scourge':r'Бич\w* [Мм]агов',
+'e-band':r'повязк\w+ Великого Магистра','e-fairiba':'Файриб','e-barha':'Барха Бачой',
+})
 def nearest_titles(n, lines):
     headings={}
     last=''
