@@ -1,0 +1,9 @@
+/Книги и краткие содержания/
+*.zip
+*.fb2
+*.epub
+*.docx
+*.pdf
+__pycache__/
+node_modules/
+.local/

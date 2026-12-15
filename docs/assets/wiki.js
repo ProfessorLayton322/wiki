@@ -1,0 +1,126 @@
+'use strict';
+(() => {
+  const page = document.body.dataset.page;
+  const $ = id => document.getElementById(id);
+  const input = $('q'), hints = $('matches'), index = window.entries;
+  const ru = s => s.toLowerCase().replaceAll('ё', 'е').replace(/[^a-zа-я0-9]+/g,' ').trim();
+  const latinLookalikes = {'a':'а','c':'с','e':'е','k':'к','m':'м','o':'о','p':'р','t':'т','x':'х','y':'у'};
+  const variants = s => ru(s).replace(/[acekmoptxy]/g, l=>latinLookalikes[l]);
+  const normalized = index.map(row => row.map(variants));
+  const storeName = 'freiwiki.saved.v1';
+  function bookmarks() {
+    try {
+      const keys = JSON.parse(localStorage.getItem(storeName) || '[]');
+      return Array.isArray(keys) ? keys.filter(k=>index.some(row=>row[0]===k)) : [];
+    } catch {return []}
+  }
+  function search(s) {
+    const query = variants(s);
+    if (!query) return [];
+    const words = query.split(' ').filter(Boolean);
+    return normalized.map(([key,title,desc,aliases,text], i) => {
+      const full = title+' '+aliases+' '+desc+' '+text;
+      if (!words.every(word=>full.includes(word))) return null;
+      const score = title===query ? 0 : title.startsWith(query) ? 1 :
+        (' '+title+' ').includes(' '+query+' ') ? 2 : aliases.includes(query) ? 3 :
+        words.every(w=>title.includes(w)) ? 4 : desc.includes(query) ? 5 : text.includes(query) ? 6 : 7;
+      return [score, index[i]];
+    }).filter(Boolean).sort((a,b)=>a[0]-b[0]||a[1][1].localeCompare(b[1][1],'ru')).map(pair=>pair[1]);
+  }
+  function row([key,title,desc],compact=false) {
+    const link=document.createElement('a'), small=document.createElement('span');
+    link.href=key+'.html';
+    link.textContent=title;
+    small.textContent=desc;
+    if(compact){ link.append(small); return link; }
+    const li=document.createElement('li');
+    li.append(link,small);
+    return li;
+  }
+  function results() {
+    if(page!=='saved' && page!=='search')return;
+    const saved=page==='saved';
+    const query=new URLSearchParams(location.search).get('q')||'';
+    const rows=saved ? bookmarks().map(key=>index.find(item=>item[0]===key)) : search(query);
+    $('results').replaceChildren(...rows.map(item=>row(item)));
+    const note=$('status');
+    if(saved) {
+      note.textContent=rows.length ? 'Сохранено в этом браузере — '+rows.length : 'Пока нет закладок. Нажмите «В закладки» на странице книги или статьи.';
+    }else{
+      input.value=query;
+      note.textContent=!query ? 'Введите запрос в строку поиска.' : rows.length ? 'По запросу «'+query+'» найдено — '+rows.length : 'По запросу «'+query+'» ничего не найдено. Попробуйте часть названия или другое имя.';
+    }
+  }
+  let current=-1;
+  function close(){hints.hidden=true; current=-1;input.removeAttribute('aria-activedescendant')}
+  function suggest(){
+    current=-1;
+    const q=input.value.trim();
+    if(!q){close();return}
+    const rows=search(q);
+    const links=rows.slice(0,6).map(item=>row(item,true));
+    const last=document.createElement('a');
+    last.className='total';
+    last.textContent=rows.length?'Все результаты ('+rows.length+')':'Совпадений нет. Открыть указатель';
+    last.href=rows.length?'search.html?q='+encodeURIComponent(q):'all.html';
+    hints.replaceChildren(...links,last);
+    [...hints.children].forEach((el,i)=>el.id='hint'+i);
+    hints.hidden=false;
+  }
+  input.addEventListener('input',suggest);
+  input.addEventListener('focus',()=>{if(page!=='search')suggest()});
+  input.form.addEventListener('submit',e=>{
+    if(current>=0&&!hints.hidden){e.preventDefault();hints.children[current].click();}
+    else if(!input.value.trim()){e.preventDefault();input.focus()}
+  });
+  input.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){e.preventDefault();close();input.blur();return;}
+    if(!['ArrowDown','ArrowUp'].includes(e.key))return;
+    e.preventDefault();
+    if(hints.hidden)suggest();
+    if(hints.hidden)return;
+    const size=hints.children.length;
+    current=current<0?(e.key==='ArrowDown'?0:size-1):(current+(e.key==='ArrowDown'?1:-1)+size)%size;
+    [...hints.children].forEach((el,i)=>el.classList.toggle('highlight',i===current));
+    hints.children[current].scrollIntoView({block:'nearest'});
+    input.setAttribute('aria-activedescendant','hint'+current);
+  });
+  document.addEventListener('keydown',e=>{
+    if(e.key==='/'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&document.activeElement!==input){
+      e.preventDefault();input.focus();input.select();
+    }
+    if(e.key==='Escape')close();
+  });
+  document.addEventListener('click',e=>{if(!input.form.contains(e.target))close()});
+  input.form.addEventListener('focusout',e=>{if(e.relatedTarget&&!input.form.contains(e.relatedTarget))close()});
+  $('random').addEventListener('click',()=>{
+    let key=page;
+    while(key===page)key=index[Math.floor(Math.random()*index.length)][0];
+    location.href=key+'.html';
+  });
+  function sync(){
+    if($('save')){
+      const saved=bookmarks().includes(page);
+      $('save').setAttribute('aria-pressed',String(saved));
+      $('save').querySelector('span').textContent=saved?'В закладках':'В закладки';
+    }
+    document.querySelector('.saved').classList.toggle('has',!!bookmarks().length);
+    results();
+  }
+  $('save')?.addEventListener('click',()=>{
+    const keys=bookmarks();
+    const next=keys.includes(page)?keys.filter(k=>k!==page):[page,...keys];
+    try{localStorage.setItem(storeName,JSON.stringify(next));sync()}
+    catch{$('feedback').textContent='Браузер запретил сохранение закладок.'}
+  });
+  $('copy')?.addEventListener('click',async()=>{
+    try{
+      await navigator.clipboard.writeText(location.href);
+      $('feedback').textContent='Ссылка скопирована';
+      setTimeout(()=>$('feedback').textContent='',2500);
+    }catch{window.prompt('Скопируйте ссылку',location.href)}
+  });
+  sync();
+  window.addEventListener('pageshow',sync);
+  window.addEventListener('storage',sync);
+})();
