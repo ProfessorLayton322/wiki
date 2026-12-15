@@ -1,5 +1,5 @@
 """Generate self-contained, interlinked HTML documents from the edited catalogue."""
-import json,re,collections,itertools
+import json,re,collections,itertools,hashlib
 from html import escape as h
 from catalogue import ROOT,CATS,GROUPS,DUPLICATES,records,episodes,eligible
 from linking import text_links, FORMS
@@ -7,6 +7,16 @@ from linking import text_links, FORMS
 OUT=ROOT/'docs'
 OUT.mkdir(exist_ok=True)
 D=episodes(records())
+def revision(*paths):
+    digest=hashlib.sha256()
+    for path in paths:digest.update(path.read_bytes())
+    return digest.hexdigest()[:12]
+
+assets=OUT/'assets'
+styles=revision(assets/'wiki.css')
+client=revision(assets/'wiki.js')
+edition=revision(ROOT/'scripts/build.py',ROOT/'scripts/catalogue.py',
+                 *sorted(p for p in (ROOT/'research').rglob('*') if p.is_file()))
 S={int(k):v for k,v in json.loads((ROOT/'research'/'references.json').read_text()).items()}
 groups={i:(slug,name) for slug,name,ns in GROUPS for i in ns}
 books={}
@@ -102,7 +112,7 @@ def layout(key,title,main,active='',desc=''):
     body=f'''<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{h(title)} · Фрайвики</title><meta name="description" content="{h(desc or (title+'. Энциклопедия по книгам Макса Фрая.'))}"><meta name="theme-color" content="#12263c">
-<link rel="stylesheet" href="assets/wiki.css"><script defer src="assets/catalogue.js"></script><script defer src="assets/wiki.js"></script></head>
+<link rel="stylesheet" href="assets/wiki.css?v={styles}"><script id="catalogue" defer src="assets/catalogue.js?v={edition}"></script><script defer src="assets/wiki.js?v={client}"></script></head>
 <body data-page="{key}" class="{'home' if home else 'inside'}"><a class="skip" href="#content">К содержанию</a>
 <header><div class="wrap top">{logo}<nav aria-label="Основное меню">{nav}</nav>
 <div class="tools"><button id="random" title="Случайная статья" aria-label="Случайная статья"><span class="dice" aria-hidden="true">⚄</span><span>Случайная статья</span></button><a class="saved" href="saved.html" aria-label="Закладки" title="Закладки">{mark('save')}<span>Закладки</span></a></div></div></header>
@@ -256,8 +266,15 @@ def marked(k):
         is_long=len(marks[n])>40
         open_attr='' if is_long else ' open'
         body+=f'<details class="chapter"{open_attr}><summary>{h(title)} <small>{len(ps)}</small></summary><ul>{rows}</ul></details>'
+    finder=''
+    if len(marks[n])>=8:
+        finder='''<div class="finder" id="finder" hidden>
+        <label for="passage-filter">Поиск по указателю этой книги</label>
+        <input type="search" id="passage-filter" autocomplete="off" placeholder="Имя, глава или номер абзаца">
+        <div><output for="passage-filter" id="found" aria-live="polite"></output>
+        <button type="button" id="expand-chapters">Раскрыть всё</button></div></div>'''
     return f'''<section class="sources passages" id="sources"><h2>По тексту книги</h2>
-    <p class="note">Знак § обозначает <a href="about.html#sources">номер абзаца</a>. По ссылке можно перейти к описанию эпизода в статье.</p>{body}</section>'''
+    <p class="note">Знак § обозначает <a href="about.html#sources">номер абзаца</a>. По ссылке можно перейти к описанию эпизода в статье.</p>{finder}{body}</section>'''
 
 def cite(book,p,brief=False):
     title=D[books[book]]['title']
@@ -381,6 +398,7 @@ def extra():
     <h2 id="sources">Как найти источник</h2>
     <p>После каждого разбора указаны книга и номера абзацев. Например, <a href="b1.html#p28">«Чужак», § 28</a> ведёт к месту в указателе книги. Там перечислены статьи, в которых разобран эпизод. Ссылка ведёт к соответствующему фрагменту статьи. Если в названии раздела стоит «Примечания», номер относится к авторской сноске.</p>
     <p>Нумерация начинается с единицы в первой части FB2 с текстом книги. Считаются непустые абзацы, строки заголовков, подзаголовки, стихотворные строки и подписи. Оформление и сноски в отдельных разделах в этот счёт не входят. В другом издании номера могут отличаться.</p>
+    <p>В длинных указателях есть собственный поиск. Введите имя, название главы или номер абзаца. Например, в <a href="b5.html#sources">«Наваждениях»</a> по запросу «Шухша» можно найти участников каравана, а по номеру 1843 — историю о том, как река поблагодарила капитана. Нажмите Enter, чтобы перейти к первому совпадению, или Esc, чтобы снять фильтр.</p>
     <p>Короткие цитаты выделены курсивом и сверены с текстом. Если персонажи по-разному вспоминают событие или расходятся в объяснениях, в статье можно сравнить их версии. Так, описание <a href="m-speech.html">Безмолвной речи</a> в «Чужаке» и примечание в «Обжоре-хохотуне» указывают разные ступени Белой магии.</p>
     <p>В трёх циклах Ехо и в «Тяжёлом свете Куртейна» есть также автоматический указатель упоминаний. Он показывает дополнительные совпадения по именам и названиям. В их числе могут быть однофамильцы и упоминания в разговоре.</p>
     <h2>Состав библиотеки</h2>
@@ -398,8 +416,9 @@ def main():
         book=r.get('group') or D[books[r['lead'][0][0]]]['title']
         desc=' · '.join([label,book])
         text=[['intro',r['text']+' '+r['quote']]]
-        for idx,(heading,paras) in enumerate(sections[k].items(),1):
-            text.append([scene_id(heading,idx),heading+' — '+' '.join(txt+' '+q for _,_,txt,q in paras)])
+        for heading,paras in sections[k].items():
+            for ident,_,txt,q in paras:
+                text.append([ident,heading+' — '+txt+(' «'+q+'»' if q else '')])
         index.append([k,r['title'],desc,' '.join(unique(r['alias']+FORMS[k]+[r.get('author','')])),text,r['kind']])
     catalog=[r[:4]+['',r[5]] for r in index]
     bodies={r[0]:r[4] for r in index}

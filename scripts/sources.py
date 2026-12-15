@@ -57,6 +57,14 @@ names={
 'v-jurgis':'Юргис','v-porog':r'жрец\w* Порога|культ\w* Порога',
 }
 names.update({
+'e-manga':r'Манг(?:[аеуи]|ой) Мелифаро|с[еэ]р\w* Манг[аеиу]\b',
+'e-bahba':r'Бахб(?:[аеыу]|ой)\b','e-filo':'«Фило»','e-encyclopedia':r'Энциклопеди\w+ Мира',
+'e-henna':r'Хенн[аеыу]\b','e-hmiro':'Хмиро','e-buurahri':'Буурахри','e-summoni':r'Суммони\b',
+'e-gravvi':r'Гравви\b','e-hat':r'шляп\w+ короля М[её]нина','e-sword':r'[мМ]еч\w* [кК]ороля М[её]нина',
+'e-kingshadow':r'Тен\w+ (?:[кК]ороля )?М[её]нина','m-menin-dream':r'С(?:он|н[ауюе]|ном) М[её]нина',
+'m-guard':r'Страж\w* [Пп]орога','m-lonely':r'Одинок\w+ Тен','m-maker':r'Вершител\w+',
+'m-scent':r'нюхач\w*\b','e-pain':r'Источник\w* Боли','e-dorot':r'Дорот(?:[аеу]|ом)?\b',
+'e-quiet':r'Тих\w+ Город','e-manuhi':r'[Мм]анух\w*\b','g-cherhavla':r'Черхавл',
 'e-asylum':r'Приют\w* Безумных','e-ande':'Андэ Пу',
 'e-alliroh':r'Алотхо\b','e-magawa':r'Магахонск\w+ лес','e-henha':r'Хенха\b',
 'e-anmokari':r'Анмокари','e-rulh':r'Рулх\b','e-royalbridge':r'Королевск\w+ [Мм]ост',

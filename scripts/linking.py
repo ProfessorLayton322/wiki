@@ -65,7 +65,10 @@ def text_links(key,text,pool,entries,link):
         if other=='e-odin' and k=='один' and not is_title and re.match(r' (?:из|за|в|раз|только|человек)\b',text[m.end():]):continue
         if other=='e-max' and re.match(r'\s+Фра[йяюе]',text[m.end():]):continue
         if entries[other]['kind']=='P' and m[0][0].islower():continue
-        if other in {'e-melifaro','e-anchifa'} and re.search(r'(Анчиф[аеуы]|Манги|Мангой) $',text[:m.start()]):continue
+        # The younger son is normally known by his surname alone. The surname
+        # in his father’s or brothers’ full name should never point at him.
+        if other=='e-melifaro' and re.search(r'(?:Анчиф|Манг|Бахб)(?:[аеуыи]|ой) $',text[:m.start()]):continue
+        if other=='e-filo' and k=='фило' and not is_title:continue
         used.add(other)
         out+=escape(text[pos:m.start()])+link(other,m[0])
         pos=m.end()

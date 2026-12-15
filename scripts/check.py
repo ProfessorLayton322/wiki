@@ -40,6 +40,7 @@ def check():
     for page,p in pages.items():
         for url in p.urls:
             target,_,frag=url.partition('#')
+            target=target.partition('?')[0]
             target=target or page
             assert not (':' in target or '..' in target),(page,url)
             assert target in pages or (target.startswith('assets/') and (site/target).is_file()),(page,url)

@@ -310,3 +310,13 @@ header nav{gap:clamp(1rem,2vw,2rem)}
   .chapter:not([open])>ul{display:block}.chunk:target,#intro:target{background:none;outline:0}
 }
 #results li p{font-size:.92rem;line-height:1.55;color:#42505d;margin-top:.4rem;overflow-wrap:anywhere}
+/* Local lookup for the paragraph index in a book. */
+.passages [hidden]{display:none!important}
+.finder{margin:1rem 0 1.15rem;display:grid;gap:.45rem}
+.finder label{font-size:.92rem;font-weight:500;color:var(--ink)}
+.finder input{min-width:0;width:100%;border:1px solid #d5cbb9;background:#fffefa;border-radius:4px;padding:.7rem .95rem;font-size:1rem;line-height:1.45}
+.finder div{display:flex;align-items:center;justify-content:space-between;gap:.5rem 1rem;flex-wrap:wrap;font-size:.86rem;color:var(--quiet)}
+.finder button{color:var(--blue);min-height:1.7rem}
+.finder button:hover{text-decoration:underline}
+@media(max-width:450px){.finder input{padding:.65rem .6rem}.finder input::placeholder{font-size:.9rem}}
+@media print{.finder{display:none}}

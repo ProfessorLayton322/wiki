@@ -8,7 +8,7 @@
   const variants = s => ru(s).replace(/[acekmoptxy]/g, l=>latinLookalikes[l]);
   const normalized = index.map(row => row.map(variants));
   const categories = {B:'Книги',P:'Персонажи',L:'Локации',M:'Магия',I:'Предметы',O:'Организации'};
-  let fullText, selectedKind='';
+  let fullText, selectedKind=new URLSearchParams(location.search).get('type')||'';
   const passages=new Map();
   function loadText(){
     if(fullText)return fullText;
@@ -25,7 +25,7 @@
         resolve(true);
       };
       script.onerror=()=>resolve(false);
-      script.src='assets/index.js';
+      script.src='assets/index.js'+new URL($('catalogue').src).search;
       document.head.append(script);
     });
     return fullText;
@@ -35,14 +35,19 @@
     const target=$(location.hash.slice(1));
     if(!target)return;
     const chapter=target.closest('details');
-    if(chapter)chapter.open=true;
+    if(chapter){
+      if((chapter.hidden||target.hidden)&&$('passage-filter')){
+        $('passage-filter').value='';
+        $('passage-filter').dispatchEvent(new Event('input'));
+      }
+      chapter.open=true;
+    }
     if(chapter || target.classList.contains('chunk')){
       requestAnimationFrame(()=>target.scrollIntoView({block:'start'}));
     }
   }
   window.addEventListener('hashchange',showPassage);
   window.addEventListener('pageshow',showPassage);
-  showPassage();
   const storeName = 'freiwiki.saved.v1';
   function bookmarks() {
     try {
@@ -56,6 +61,69 @@
     return short.length>=4 ? short : word;
   }
   const terms=s=>variants(s).split(' ').filter(Boolean).map(rootWord);
+  // Filter the book's annotated paragraph index, including its chapter titles.
+  // Keep the original chapter state so clearing the field restores the reader's place.
+  function passageFinder(){
+    const form=$('finder');
+    if(!form)return;
+    const field=$('passage-filter'), expand=$('expand-chapters');
+    const sections=[...document.querySelectorAll('.passages .chapter')].map(section=>{
+      const title=variants(section.querySelector('summary').firstChild.textContent);
+      const rows=[...section.querySelectorAll('li')].map(el=>{
+        const words=variants(el.textContent+' '+title);
+        const aliases=[...el.querySelectorAll('span a')].map(a=>a.getAttribute('href').split('.')[0])
+          .map(k=>lookup.get(k)||'').join(' ');
+        return {el,number:el.id.replace(/^\D+/,''),words:words+' '+aliases};
+      });
+      return {section,rows,count:section.querySelector('summary small'),wasOpen:section.open};
+    });
+    const total=sections.reduce((sum,c)=>sum+c.rows.length,0);
+    let active=false;
+    const allOpen=()=>sections.every(c=>c.section.hidden||c.section.open);
+    const refresh=()=>{
+      expand.textContent=allOpen()?'Свернуть всё':'Раскрыть всё';
+    };
+    const filter=()=>{
+      const tokens=terms(field.value);
+      let found=0;
+      for(const c of sections){
+        if(!active)c.wasOpen=c.section.open;
+        let visible=0;
+        for(const row of c.rows){
+          const hit=tokens.every(x=>/^\d+$/.test(x)?row.number===x:row.words.includes(x));
+          row.el.hidden=!hit;
+          if(hit)visible++;
+        }
+        c.count.textContent=visible;
+        c.section.hidden=!visible;
+        c.section.open=tokens.length?!!visible:c.wasOpen;
+        found+=visible;
+      }
+      active=!!tokens.length;
+      $('found').textContent=found?'Показано '+found+' из '+total:'Совпадений нет';
+      expand.hidden=!found;
+      refresh();
+    };
+    for(const c of sections)c.section.addEventListener('toggle',refresh);
+    expand.addEventListener('click',()=>{
+      const open=!allOpen();
+      for(const c of sections)if(!c.section.hidden)c.section.open=open;
+      refresh();
+    });
+    field.addEventListener('input',filter);
+    field.addEventListener('keydown',e=>{
+      if(e.key==='Escape'){e.preventDefault();field.value='';filter();}
+      if(e.key==='Enter'&&active){
+        const first=sections.flatMap(c=>c.rows).find(r=>!r.el.hidden);
+        if(first){first.el.querySelector('a').focus();location.hash=first.el.id;showPassage();}
+      }
+    });
+    form.hidden=false;
+    filter();
+  }
+  const lookup=new Map(index.map((row,i)=>[row[0],normalized[i][3]]));
+  passageFinder();
+  showPassage();
   function search(s) {
     const query = variants(s);
     if (!query) return [];
@@ -102,6 +170,7 @@
     if(page!=='saved' && page!=='search')return;
     const saved=page==='saved';
     const query=new URLSearchParams(location.search).get('q')||'';
+    if(!saved&&document.activeElement!==input)input.value=query;
     const complete=saved || !query || await loadText();
     const rows=saved ? bookmarks().map(key=>index.find(item=>item[0]===key)) : search(query);
     const filters=$('filters');
@@ -117,6 +186,12 @@
         button.dataset.kind=kind;
         button.addEventListener('click',()=>{
           selectedKind=kind;
+          if(!saved){
+            const url=new URL(location.href);
+            if(kind)url.searchParams.set('type',kind);
+            else url.searchParams.delete('type');
+            try{history.replaceState(null,'',url);}catch{}
+          }
           results().then(()=>filters.querySelector('[data-kind="'+kind+'"]')?.focus());
         });
         filters.append(button);
@@ -175,7 +250,7 @@
     input.setAttribute('aria-activedescendant','hint'+current);
   });
   document.addEventListener('keydown',e=>{
-    if(e.key==='/'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&document.activeElement!==input){
+    if(e.key==='/'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.target.closest('input,textarea,[contenteditable]')){
       e.preventDefault();input.focus();input.select();
     }
     if(e.key==='Escape')close();

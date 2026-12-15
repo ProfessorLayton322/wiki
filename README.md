@@ -7,12 +7,12 @@
 | Раздел | Статей |
 | --- | ---: |
 | [Книги](https://professorlayton322.github.io/wiki/books.html) | 60 |
-| [Персонажи](https://professorlayton322.github.io/wiki/people.html) | 224 |
-| [Локации](https://professorlayton322.github.io/wiki/places.html) | 166 |
-| [Магия](https://professorlayton322.github.io/wiki/magic.html) | 32 |
-| [Предметы](https://professorlayton322.github.io/wiki/items.html) | 56 |
-| [Организации](https://professorlayton322.github.io/wiki/groups.html) | 27 |
-| [Все статьи](https://professorlayton322.github.io/wiki/all.html) | **565** |
+| [Персонажи](https://professorlayton322.github.io/wiki/people.html) | 232 |
+| [Локации](https://professorlayton322.github.io/wiki/places.html) | 171 |
+| [Магия](https://professorlayton322.github.io/wiki/magic.html) | 37 |
+| [Предметы](https://professorlayton322.github.io/wiki/items.html) | 61 |
+| [Организации](https://professorlayton322.github.io/wiki/groups.html) | 28 |
+| [Все статьи](https://professorlayton322.github.io/wiki/all.html) | **589** |
 
 ## С чего начать
 
@@ -22,7 +22,7 @@
 
 ## Источники и состав
 
-В основу статей легли тексты книг и авторские примечания. Короткие цитаты сверены с изданиями. Ссылки с номерами абзацев ведут к указателю на странице соответствующей книги. Из него можно вернуться к конкретному фрагменту статьи. [Как найти источник](https://professorlayton322.github.io/wiki/about.html#sources).
+В основу статей легли тексты книг и авторские примечания. Короткие цитаты сверены с изданиями. Ссылки с номерами абзацев ведут к указателю на странице соответствующей книги. В длинных указателях есть поиск по имени, главе и номеру абзаца. Из указателя можно вернуться к конкретному фрагменту статьи. [Как найти источник](https://professorlayton322.github.io/wiki/about.html#sources).
 
 В библиографию включены произведения, у которых единственным автором указан Макс Фрай. Коллективные антологии и книги в соавторстве исключены. Повторные экземпляры одной книги объединены. Различия в составе двух изданий «Сказок и историй» отмечены на странице книги. Обе версии «Гнёзд Химер» и два варианта финала «Тяжёлого света Куртейна» имеют самостоятельные страницы.
 
