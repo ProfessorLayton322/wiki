@@ -1,9 +1,9 @@
 """Optional local audit of the bibliography. No book text is written to the site."""
-import re, json, hashlib, collections
-from catalogue import ROOT, DUPLICATES, records, episodes
+import re, json, collections
+from catalogue import ROOT, GROUPS, records, episodes, eligible
 from lxml import etree
 
-def read_fb2(path):
+def read_fb2(path,with_notes=False,book=None):
     parser=etree.XMLParser(recover=True,resolve_entities=False,no_network=True,huge_tree=True)
     root=etree.fromstring(path.read_bytes(),parser)
     for node in root.iter():
@@ -12,7 +12,18 @@ def read_fb2(path):
     for node in root.find('body').iter('p','subtitle','v','text-author'):
         s=' '.join(''.join(node.itertext()).replace('\xad','').split())
         if s: result.append(('# ' if node.getparent().tag=='title' or node.tag=='subtitle' else '')+s)
-    return result
+    if book is not None:
+        result=[line if eligible(book,p) else '' for p,line in enumerate(result,1)]
+    if not with_notes:return result
+    # Preserve the edition's printed note numbers separately from main-body paragraphs.
+    notes={}
+    for i,sec in enumerate(root.findall('body[@name="notes"]/section'),1):
+        title=sec.find('title')
+        if title is not None:assert ''.join(title.itertext()).strip()==str(i),(path,i)
+        raw=' '.join(''.join(x.itertext()) for x in sec if x!=title)
+        if book is not None and not eligible(book,-i):continue
+        notes[-i]=' '.join(raw.replace('\xad','').split())
+    return result,notes
 
 # Use full names or distinctive phrases only, within the respective cycles.
 names={
@@ -33,7 +44,9 @@ names={
 'e-vuk':r'графств\w* Вук','e-tulan':'Тулан','e-sallari':'Свет Саллари','e-bubble':r'улиц\w* Пузырей',
 'e-kamra':'камр[уыеаой]','e-loohi':'лоохи','e-amo':'амобилер','e-bridge':'Кулуга Менончи',
 'e-maze':r'Лабиринт\w* М[её]нина','e-dark':r'Т[её]мн\w+ Сторон','e-crow':r'Орден\w* Водяной Вороны',
-'e-timebridge':r'Мост\w* Времени','e-cats':'Армстронг и Элла','e-gazhin':'Гажин','e-menin':'М[её]нин',
+'e-timebridge':r'Мост\w* Времени','e-cats':r'[Аа]рмстронг и Элла»','e-gazhin':'Гажин','e-armstrong':r'Армстронг(?:а|ом|у)?(?!\w| и Элл[а-я]+»)', 'e-ella':r'Элл(?:а|ы|е|у|ой)\b(?!»)', 'e-furry':r'Мохнат\w* [Дд]ом\w*',
+'e-aisa':r'Шимор\w+ Тек|Айс[аеыу]\b','e-maba':'Маба Калох','e-kekki':'Кекки','e-ariama':'Варих[аеуы] Ариам','e-illayuni':'Иллайуни','e-digoran':'Дигоран Ари Турбон','e-eshi':'Эши Харабагуд',
+'m-true':r'Истинн\w+ [Мм]аги','m-obvious':r'Очевидн\w+ [Мм]аги','m-speech':r'Безмолвн\w+ реч','m-heart':r'Сердц[аеу] Мира','m-gap':r'Щел\w+ между Мирами', 'm-shadow':r'Т[её]мн\w+ [Пп]ут[ьеёияюм]', 'm-grades':r'ступен\w* Очевидной магии','e-menin':'М[её]нин',
 'e-butterfly':r'Орден\w* Спящей Бабочки','e-code':r'Кодекс\w* Хрембер',
 'v-curtain':'Тони Куртейн','v-stefan':'Стефан','v-nehisi':'Нёхиси','v-eva':'Эв[ауеыой]',
 'v-kara':r'Кар[аеуы]\b','v-hanna':'Ханна-Лор','v-edo':r'Эдо\b','v-other':r'Друг(?:ой|ую|ая) Сторон',
@@ -51,50 +64,49 @@ def nearest_titles(n, lines):
             s=re.sub(r'\[\d+\]','',line[2:]).strip()
             if len(s)<115 and not re.search(r'из сборника|^Макс(?:им)? Фрай$|^Фрай Максим$|^Составитель',s,re.I):
                 last=s.capitalize() if s.isupper() else s
-        if n==60 and i in [3,1164]: last=line
         if n in [41,42] and line.startswith('# ') and re.search(r'\d{4} года',line):last=headings.get(i-1,'')+' · '+line[2:]
         headings[i]=last if i>2 else ''
     return headings
-
-def fingerprint(s):
-    return hashlib.sha256(re.sub('[^а-яa-z]','',s.lower().replace('ё','е')).encode()).digest()
 
 def audit():
     files=sorted((ROOT/'Книги и краткие содержания').rglob('*.fb2'))
     assert len(files)==122, 'Нужен исходный набор FB2'
     data=episodes(records())
+    selected={n for _,_,nums in GROUPS for n in nums}
+    by_book=collections.defaultdict(list)
+    for k,row in data.items():
+        for _,refs,_,quote in [('',row['lead'],'',row['quote']),*row.get('episodes',[])]:
+            for i,(n,p) in enumerate(refs):
+                assert n in selected and eligible(n,p),(k,n,p)
+                by_book[n].append((p,k,quote if not i else ''))
     verified={}
-    excluded=set()
-    for path in files[29:36]:
-        assert 'Сказки старого Вильнюса' in str(path)
-        # Exclusion fingerprints only. Excluded files do not enter the index.
-        excluded.update(fingerprint(s) for s in read_fb2(path) if len(s)>90)
-    for n,path in enumerate(files,1):
-        if n in range(30,37) or n in DUPLICATES.values(): continue
-        lines=read_fb2(path)
+    for n in sorted(selected):
+        path=files[n-1]
+        lines,notes=read_fb2(path,with_notes=True,book=n)
         labels=nearest_titles(n,lines)
+        labels.update({p:'Примечания' for p in notes})
         refs={}
-        for k,r in data.items():
-            for idx,(book,p) in enumerate(r['ref']):
-                if book!=n:continue
-                q=r['quote'] if idx==0 else ''
-                assert q in lines[p-1], (k,n,p,q)
-                assert len(q.split())<=15,(k,q)
-                if len(lines[p-1])>90 and fingerprint(lines[p-1]) in excluded:
-                    print('Check overlap',k,n,p,labels[p])
-                refs[str(p)]=labels[p]
+        for p,k,q in by_book[n]:
+            assert 0<p<=len(lines) or p in notes,(k,n,p,len(lines))
+            passage=notes[p] if p<0 else lines[p-1]
+            assert q in passage, (k,n,p,q)
+            assert len(q.split())<=15,(k,q)
+            refs[str(p)]=labels[p]
         found={}
         if n in [*range(1,9),*range(12,20),*range(21,29),*range(37,43)]:
             # Secondary index. Only the paragraph number of the first matching passage is stored.
+            text='\n'.join('' if line.startswith('# ') else line for line in lines)
             for k,pattern in names.items():
                 if k not in data or (k.startswith('v')!=(n>=37)):continue
                 regex=re.compile(r'\b(?:'+pattern+')')
-                hits=[i for i,line in enumerate(lines,1) if not line.startswith('# ') and regex.search(line)]
-                if len(hits)>=2:
-                    p=hits[0]
+                match=regex.search(text)
+                if match is None:continue
+                end=text.find('\n',match.end())
+                if end>=0 and regex.search(text,end):
+                    p=text.count('\n',0,match.start())+1
                     found[k]=p
                     refs[str(p)]=labels[p]
         verified[n]=[refs,found]
     (ROOT/'research'/'references.json').write_text(json.dumps(verified,ensure_ascii=False,indent=1)+'\n')
-    print(len(verified),'books,',len(data),'entries,',sum(bool(v['quote']) for v in data.values()),'quotes')
+    print(len(verified),'books,',len(data),'entries,',sum(bool(q) for rows in by_book.values() for _,_,q in rows),'quotes')
 if __name__=='__main__':audit()

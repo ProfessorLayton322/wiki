@@ -29,13 +29,13 @@ def check():
         assert path.suffix in ('.html','.css','.js','.woff2','.txt') or path.name=='.nojekyll', path
         if path.suffix!='.html':continue
         s=path.read_text()
-        assert 'старого вильнюса' not in s.lower() or path.name=='about.html',path
+        assert 'старого вильнюса' not in s.lower(),path
         p=Inspector()
         p.feed(s)
         p.close()
         assert p.h1==1,path
         pages[path.name]=p
-    assert len(pages)==len(docs)+10
+    assert len(pages)==len(docs)+12
     for key in docs:assert key+'.html' in pages
     for page,p in pages.items():
         for url in p.urls:

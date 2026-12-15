@@ -1,7 +1,8 @@
-"""Generate independent HTML pages. Publishing needs only the docs directory."""
+"""Generate self-contained, interlinked HTML documents from the edited catalogue."""
 import json,re,collections,itertools
 from html import escape as h
-from catalogue import ROOT,CATS,GROUPS,DUPLICATES,records,episodes
+from catalogue import ROOT,CATS,GROUPS,DUPLICATES,records,episodes,eligible
+from linking import text_links, FORMS
 
 OUT=ROOT/'docs'
 OUT.mkdir(exist_ok=True)
@@ -11,6 +12,7 @@ groups={i:(slug,name) for slug,name,ns in GROUPS for i in ns}
 books={}
 for line in (ROOT/'research'/'books.tsv').read_text().splitlines():
     n,title,author=line.split('\t')
+    assert author=='Макс Фрай', (n,title,author)
     n=int(n)
     books[n]='b'+str(n)
     D[books[n]].update(title=title,author=author,num=n,group=groups[n][1])
@@ -18,12 +20,19 @@ assert set(S)==set(groups)==set(books) and sum(x['kind']=='B' for x in D.values(
 back=collections.defaultdict(list)
 marks=collections.defaultdict(lambda: collections.defaultdict(list))
 mentions=collections.defaultdict(list)
+sections=collections.defaultdict(dict)
+source_dest={}
 for key,r in D.items():
     for k in r['links']:
         assert k in D and key!=k,(key,k)
         back[k].append(key)
+    for idx,(title,refs,body,q) in enumerate(r.get('episodes',[]),1):
+        aid='entry-'+str(idx)
+        sections[key].setdefault(title,[]).append((aid,refs,body,q))
+        for n,p in refs:
+            source_dest.setdefault((key,n,p),aid)
     for n,p in r['ref']:
-        assert str(p) in S[n][0],(n,p,key)
+        assert eligible(n,p) and str(p) in S[n][0],(n,p,key)
         if r['kind']!='B':back[books[n]].append(key)
         marks[n][p].append(key)
 for n,(labels,found) in S.items():
@@ -31,6 +40,9 @@ for n,(labels,found) in S.items():
         if k not in back[books[n]] and k not in D[books[n]]['links']:
             mentions[k].append((n,p))
             mentions[books[n]].append((k,p))
+        # Keep a resolvable anchor for every automatic lookup, even if it is the only one.
+        if k not in marks[n][p] and (k,p) in mentions[books[n]]:
+            marks[n][p].append(k)
 
 def unique(a):return list(dict.fromkeys(a))
 def norm(t):return t.lower().replace('ё','е').strip(' «»')
@@ -46,58 +58,38 @@ def count(n,forms=('статья','статьи','статей')):
 def grp(n):return f'books.html#{groups[n][0]}'
 def cat(code):return CATS[code][0]+'.html'
 def klist(code):return sorted([k for k in D if D[k]['kind']==code],key=namekey)
-def label(n,p):
+def chapter(n,p):
     t=S[n][0][str(p)]
-    if norm(t)==norm(D[books[n]]['title']) or t.lower() in ['хроники ехо','макс фрай','фрай максим']: t=''
-    return (h(t)+' · ' if t else '')+f'§ {p}'
-def quote(k):
-    r=D[k]
-    if not r['quote']:return ''
-    n,p=r['ref'][0]
+    if p<0:return 'Примечания'
+    if norm(t)==norm(D[books[n]]['title']) or norm(t) in {'хроники ехо','макс фрай','фрай максим'}:return ''
+    return t
+def anchor(p):
+    return ('p'+str(p)) if p>0 else ('note'+str(-p))
+def number(p):
+    return f'§ {p}' if p>0 else f'Примечание {-p}'
+def label(n,p):
+    t=chapter(n,p) if p>0 else ''
+    return (h(t)+' · ' if t else '')+number(p)
+def quotation(q,refs):
+    if not q:return ''
+    n,p=refs[0]
     b=books[n]
-    ref=f'<a href="{b}.html#p{p}">{h(D[b]["title"])} <span>· {label(n,p)}</span></a>'
-    return '<figure><blockquote>'+h(r['quote'])+'</blockquote><figcaption>'+ref+'</figcaption></figure>'
-# Explicit inflections supplement the names in the article database.
-EXTRA={'b1':'Чужака|Чужаке','b2':'Волонтёрах вечности','b14':'Неуловимом Хаббе Хэне','b15':'Вороне на мосту','b17':'Обжоре-хохотуне','b21':'Мастере ветров и закатов','e-sword':'меча Короля Мёнина','e-firebook':'Книгу Огненных Страниц','e-maze':'Лабиринтом Мёнина|Лабиринте Мёнина','e-echo':'Ехо','e-dark':'Тёмную Сторону','e-numbana':'Нумбане','e-bridge':'моста Кулуга Менончи','e-arvaroh':'Арварохе|Арвароха','e-agata':'Агаты','e-mahi':'Махи Аинти','e-pots':'улицы Медных Горшков','e-swamp':'Гугландских топей','e-iafah':'Иафахе|Иафаха','e-harumba':'Харумбу|Харумбе','e-anchifa':'Анчифе|Анчифы','e-max':'Макса|Максу|Максом|Максе|Макс','e-juffin':'Джуффина Халли|Джуффином Халли|Джуффину Халли|Джуффина|Джуффином|Джуффину',
-'e-shurf':'Шурфа|Шурфом|Шурфу|Шурфа Лонли-Локли|Шурфом Лонли-Локли','e-kofa':'Кофы Йоха|Кофой Йохом|Кофе Йоху|Кофу Йоха|Кофой|Кофу|Кофы',
-'e-house':'Доме у Моста|Дома у Моста|Дому у Моста','e-kamra':'камры|камру|камрой','e-nuflin':'Нуфлина|Нуфлином|Нуфлину',
-'e-detectives':'Малого Тайного Сыскного Войска|Тайного Сыска|Тайном Сыске|Тайному Сыску|Тайным Сыском',
-'e-kingdom':'Соединённого Королевства|Соединённом Королевстве','e-order':'Ордена Семилистника|Ордене Семилистника',
-'e-bunba':'Обжоре Бунбе|Обжору Бунбу','e-code':'Кодекса Хрембера','e-amo':'амобилера|амобилере|амобилером',
-'v-curtain':'Тони Куртейна|Тони Куртейну|Тони Куртейном','v-beacon':'Маяке|Маяка|Маяку','k-key':'ключом из жёлтого металла',
-'e-bubuta':'Бубуты Боха|Бубуты|Бубуту|Бубуте','e-loyso':'Лойсо Пондохве|Лойсо Пондохвы','e-nummi':'Нумминориха|Нумминориху'}
+    ref=f'<a href="{b}.html#{anchor(p)}">{h(D[b]["title"])} <span>· {label(n,p)}</span></a>'
+    return '<figure><blockquote>'+h(q)+'</blockquote><figcaption>'+ref+'</figcaption></figure>'
+def quote(k):
+    return quotation(D[k]['quote'],D[k]['lead'])
 def prose(k,part=None):
-    r=D[k]
+    row=D[k]
     pool=related(k)
-    if r['kind']!='B':
-        pool+=unique(books[n] for n,p in r['ref'])
-    aliases={}
-    for other in pool:
-        x=D[other]
-        for alias in [x['title'],*x['alias'],*EXTRA.get(other,'').split('|')]:
-            a=norm(alias)
-            if len(a)>=3:aliases.setdefault(a,other)
-    text=part or r['text']
-    # Preserve the written case, ё and punctuation, link the first mention.
-    used=set()
-    if not aliases:return h(text)
-    pattern='|'.join(re.escape(a).replace('е','[её]') for a in sorted(aliases,key=len,reverse=True))
-    out='';pos=0
-    for m in re.finditer(r'(?<![\w-])(?:'+pattern+r')(?![\w-])',text,re.I):
-        other=aliases[norm(m[0])]
-        if other in used:continue
-        if D[other]['kind']=='B' and (not m.start() or text[m.start()-1]!='«'):continue
-        if other=='e-max' and text[m.end():].startswith(' Фра'):continue
-        used.add(other)
-        out+=h(text[pos:m.start()])+link(other,m[0])
-        pos=m.end()
-    return out+h(text[pos:])
+    if row['kind']!='B':
+        pool+=unique(books[n] for n,p in row['ref'])
+    return text_links(k,part or row['text'],pool,D,link)
 
 def search(big=False):
     ph='Поиск по книгам и статьям' if big else 'Поиск по вики'
     return f'''<form class="search {'big' if big else 'mini'}" role="search" action="search.html">
-    <i class="glass" aria-hidden="true"></i><input id="q" type="search" name="q" autocomplete="off" placeholder="{ph}" aria-label="Поиск по вики" aria-controls="matches"><kbd>/</kbd>
-    <div id="matches" hidden></div></form>'''
+    <i class="glass" aria-hidden="true"></i><input id="q" type="search" name="q" autocomplete="off" placeholder="{ph}" aria-label="Поиск по вики" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="matches"><kbd>/</kbd>
+    <div id="matches" role="listbox" aria-label="Найденные статьи" hidden></div></form>'''
 def mark(kind):
     if kind=='save':return '<i class="ribbon" aria-hidden="true"></i>'
     return '<span class="star" aria-hidden="true">✦</span>'
@@ -107,11 +99,11 @@ def layout(key,title,main,active='',desc=''):
     home=key=='index'
     logo='<a class="brand" href="index.html"><span aria-hidden="true">✦</span> Фрайвики</a>'
     if not active:active=key
-    nav=''.join(tab(i,t,active) for i,t in [('index','Главная'),('books','Книги'),('all','Все статьи'),('about','О вики')])
+    nav=''.join(tab(i,t,active) for i,t in [('index','Главная'),('books','Книги'),('magic','Магия'),('all','Все статьи'),('about','О вики')])
     body=f'''<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{h(title)} · Фрайвики</title><meta name="description" content="{h(desc or (title+'. Энциклопедия по книгам Макса Фрая.'))}"><meta name="theme-color" content="#12263c">
-<link rel="stylesheet" href="assets/wiki.css"><script defer src="assets/index.js"></script><script defer src="assets/wiki.js"></script></head>
+<link rel="stylesheet" href="assets/wiki.css"><script defer src="assets/catalogue.js"></script><script defer src="assets/wiki.js"></script></head>
 <body data-page="{key}" class="{'home' if home else 'inside'}"><a class="skip" href="#content">К содержанию</a>
 <header><div class="wrap top">{logo}<nav aria-label="Основное меню">{nav}</nav>
 <div class="tools"><button id="random" title="Случайная статья" aria-label="Случайная статья"><span class="dice" aria-hidden="true">⚄</span><span>Случайная статья</span></button><a class="saved" href="saved.html" aria-label="Закладки" title="Закладки">{mark('save')}<span>Закладки</span></a></div></div></header>
@@ -128,9 +120,9 @@ def home():
     cats=''.join(f'<a href="{cat(c)}"><strong>{t}</strong><span>{count(len(klist(c)))}</span></a>' for c,(slug,t,word) in CATS.items())
     # A concise reading route across different sections of the wiki.
     featured='e-max'
-    over=''.join(link(k) for k in ['e-juffin','e-kettari','e-kamra','b1'])
+    over=''.join(link(k) for k in ['e-juffin','e-kettari','m-true'])+'<a href="atlas.html">Путеводитель по городам</a>'
     picks=''
-    for k in ['e-kettari','v-beacon','k-key']:
+    for k in ['m-obvious','e-kettari','v-beacon']:
         r=D[k]
         lead=re.split(r'(?<=\.) ',r['text'],maxsplit=1)[0]
         picks+=f'<section><p class="eyebrow">{CATS[r["kind"]][2]}</p><h3>{link(k)}</h3><p>{h(lead)}</p></section>'
@@ -143,13 +135,50 @@ def home():
     <h2>{link(featured)}</h2><p class="reading">{prose(featured)}</p>{quote(featured)}
     {link(featured,'Открыть статью','more')}</article>
     <aside><div class="rule">Книжные циклы</div>{shelves(6)}<a class="more" href="books.html">Все книги и сборники</a></aside></div>
-    <section class="browse"><div class="rule">Другие статьи</div><div class="picks">{picks}</div></section></div>'''
-    layout('index','Миры Макса Фрая',main,desc=f'{len(books)} книг, персонажи, локации, предметы и организации. Связанные статьи с цитатами и указателями на текст.')
+    <section class="browse"><div class="rule">С чего начать</div><div class="picks">{picks}</div></section></div>'''
+    layout('index','Миры Макса Фрая',main,desc=f'{len(books)} книг, персонажи, локации, магия, предметы и организации. Связанные статьи с цитатами и указателями на текст.')
 def category_tabs(active):
     return '<nav class="tabs" aria-label="Категории">'+tab('all','Все статьи',active)+''.join(tab(s,t,active) for s,t,_ in CATS.values())+'</nav>'
+
+def reading_list(items):
+    return '<ul class="list two">'+''.join(f'<li>{link(k)}<span>{h(D[books[D[k]["lead"][0][0]]]["title"])}</span></li>' for k in items)+'</ul>'
+
+def magic():
+    data=[]
+    covered={'m-true','m-obvious'}
+    for line in (ROOT/'research/magic-groups.tsv').read_text().splitlines():
+        if not line or line.startswith('#'):continue
+        slug,title,keys=line.split('|')
+        keys=keys.split(',')
+        assert not covered.intersection(keys) and all(D[k]['kind']=='M' for k in keys)
+        data.append((slug,title,keys))
+        covered.update(keys)
+    rest=[k for k in klist('M') if k not in covered]
+    if rest:data.append(('other','Другие явления',rest))
+    jumps=''.join(f'<a href="#{i}">{h(t)}</a>' for i,t,_ in data)
+    listing=''
+    for i,t,keys in data:
+        rows=''
+        for k in keys:
+            lead=re.split(r'(?<=[.!?]) ',D[k]['text'],1)[0]
+            rows+=f'<li>{link(k)}<span>{h(lead)}</span></li>'
+        listing+=f'<section id="{i}"><h2>{h(t)} <small>{len(keys)}</small></h2><ul class="list two">{rows}</ul></section>'
+    pairs=''
+    for k in ['m-true','m-obvious']:
+        x=D[k]
+        other='Невидимая' if k=='m-true' else 'Бытовая'
+        pairs+=f'<section><p class="eyebrow">{other}</p><h2>{link(k)}</h2><p class="reading">{prose(k)}</p></section>'
+    body=f'''<div class="wrap directory magic"><h1>Магия <small>{len(klist('M'))}</small></h1>
+    {category_tabs('magic')}<div class="pairs">{pairs}</div>
+    <p class="reading magic-note">В {link('b1','«Чужаке»')} Макс объясняет разницу между двумя видами магии ещё до рассказа о первом деле. Позже он узнаёт, как меняются законы о колдовстве и почему искусство Тёмного Пути трудно отнести к одной из двух традиций.</p>
+    <div class="library"><aside><div class="rule">Темы</div><nav class="routes" aria-label="Темы раздела">{jumps}</nav>
+    <div class="rule">Из истории Ехо</div><div class="routes">{''.join(link(k) for k in ('e-code','e-order','e-detectives','e-holomi'))}</div></aside>
+    <div>{listing}</div></div></div>'''
+    layout('magic','Магия',body,desc='Истинная и Очевидная магия в книгах Макса Фрая. Сердце Мира, ступени Белой и Чёрной магии, Тёмный Путь и заклятия.')
+
 def categories():
     for code,(slug,title,word) in [('A',('all','Все статьи','')),*CATS.items()]:
-        if code=='B':continue
+        if code in ('B','M'):continue
         keys=sorted(D,key=namekey) if code=='A' else klist(code)
         jumps=entries=''
         for letter,ks in itertools.groupby(keys,lambda k:namekey(k)[0].upper()):
@@ -157,49 +186,167 @@ def categories():
             jumps+=f'<a href="#{ident}">{h(letter)}</a>'
             lis=''
             for k in ks:
-                info=CATS[D[k]['kind']][2] if code=='A' else D[books[D[k]['ref'][0][0]]]['title']
+                info=CATS[D[k]['kind']][2] if code=='A' else D[books[D[k]['lead'][0][0]]]['title']
                 lis+='<li>'+link(k)+f'<span>{h(info)}</span></li>'
             entries+=f'<section class="letter" id="{ident}"><h2>{h(letter)}</h2><ul class="list">{lis}</ul></section>'
-        layout(slug,title,f'<div class="wrap directory"><h1>{title} <small>{len(keys)}</small></h1>{category_tabs(slug)}<nav class="alphabet" aria-label="Алфавит">{jumps}</nav>{entries}</div>','all')
+        intro=''
+        if code=='L':intro='<a class="guide" href="atlas.html"><strong>Путеводитель по городам</strong><span>Земли Королевства и дальние страны →</span></a>'
+        layout(slug,title,f'<div class="wrap directory"><h1>{title} <small>{len(keys)}</small></h1>{category_tabs(slug)}{intro}<nav class="alphabet" aria-label="Алфавит">{jumps}</nav>{entries}</div>','all')
+
+def atlas():
+    groups=[]
+    for line in (ROOT/'research/atlas-groups.tsv').read_text().splitlines():
+        if not line or line.startswith('#'):continue
+        slug,name,keys=line.split('|')
+        groups.append((slug,name,keys.split(',')))
+    covered=set()
+    for _,_,keys in groups:
+        for i in keys:
+            assert D[i]['kind']=='L' and i not in covered,i
+            covered.add(i)
+    extras=[k for k in klist('L') if k.startswith('g-') and k not in covered]
+    if extras:groups.append(('further','Другие города',extras))
+    nav=''.join(f'<a href="#{s}">{h(t)}</a>' for s,t,_ in groups)
+    directory=''
+    for slug,t,ks in groups:
+        entries=''
+        for k in ks:
+            lead=re.split(r'(?<=[.!?]) ',D[k]['text'],1)[0]
+            entries+=f'<li>{link(k)}<span>{h(lead)}</span></li>'
+        directory+=f'<section id="{slug}"><h2>{h(t)} <small>{len(ks)}</small></h2><ul class="list two">{entries}</ul></section>'
+    body=f'''<div class="wrap directory travel"><div class="meta"><a href="places.html">Локации</a></div>
+    <h1>Путеводитель по городам</h1>
+    <p class="reading">От {link('e-echo')} и горного {link('e-kettari')} до городов за пределами Королевства. Для одних мест в книгах можно восстановить целый маршрут, для других сохранилось только имя или короткий рассказ путешественника.</p>
+    <div class="library"><aside><div class="rule">В путеводителе</div><nav class="routes" aria-label="Разделы путеводителя">{nav}</nav><a class="more" href="places.html">Все локации</a></aside><div>{directory}</div></div></div>'''
+    layout('atlas','Путеводитель по городам',body,'all')
+
 def library():
     blocks=''
     for slug,t,ns in GROUPS:
-        items=''.join(f'<li>{link(books[n])}<span>{h(D[books[n]]["author"])}</span></li>' for n in ns)
+        items=''
+        for n in ns:
+            size=len(unique(back[books[n]]))
+            note=count(size,('связанная статья','связанные статьи','связанных статей')) if size else 'Макс Фрай'
+            items+=f'<li>{link(books[n])}<span>{note}</span></li>'
         blocks+=f'<section id="{slug}"><h2>{t} <small>{len(ns)}</small></h2><ul class="list two">{items}</ul></section>'
     layout('books','Книги',f'<div class="wrap directory"><h1>Книги <small>{len(books)}</small></h1>{category_tabs("books")}<div class="library"><aside>{shelves()}</aside><div>{blocks}</div></div></div>')
+
 def marked(k):
-    r=D[k]
-    n=r['num']
+    n=D[k]['num']
     body=''
-    for p,keys in sorted(marks[n].items()):
-        joined=', '.join(link(i) if i!=k else 'Цитата из книги' if r['quote'] else 'О книге' for i in unique(keys))
-        body+=f'<li id="p{p}"><small>{label(n,p)}</small><span>{joined}</span></li>'
-    return '<section class="sources"><h2>По тексту книги</h2><p class="note">Знак § обозначает <a href="about.html#sources">номер абзаца</a> в этом издании.</p><ul>'+body+'</ul></section>'
+    def order(p):return (p<0,abs(p))
+    def sort_key(p):return chapter(n,p) or 'Текст книги'
+    for title,ps in itertools.groupby(sorted(marks[n],key=order),key=sort_key):
+        rows=''
+        ps=list(ps)
+        for p in ps:
+            refs=[]
+            for i in unique(marks[n][p]):
+                destination=source_dest.get((i,n,p))
+                if i==k:
+                    if destination:
+                        cap=next(t for t,values in sections[k].items() if any(a==destination for a,*_ in values))
+                        refs.append(f'<a href="#{destination}">{h(cap)}</a>')
+                    else:refs.append('<a href="#intro">О книге</a>')
+                else:
+                    section='#'+destination if destination else ''
+                    item=link(i,anchor=section)
+                    if (i,p) in mentions[k]:item+=' <em>упоминание</em>'
+                    refs.append(item)
+            rows+=f'<li id="{anchor(p)}"><a class="para" href="#{anchor(p)}">{number(p)}</a><span>{", ".join(refs)}</span></li>'
+        is_long=len(marks[n])>40
+        open_attr='' if is_long else ' open'
+        body+=f'<details class="chapter"{open_attr}><summary>{h(title)} <small>{len(ps)}</small></summary><ul>{rows}</ul></details>'
+    return f'''<section class="sources passages" id="sources"><h2>По тексту книги</h2>
+    <p class="note">Знак § обозначает <a href="about.html#sources">номер абзаца</a>. По ссылке можно перейти к описанию эпизода в статье.</p>{body}</section>'''
+
+def cite(book,p,brief=False):
+    title=D[books[book]]['title']
+    name=number(p)
+    tip=h(title+' · '+((chapter(book,p)+' · ') if p>0 and chapter(book,p) else '')+name)
+    return f'<a href="{books[book]}.html#{anchor(p)}" title="{tip}" aria-label="{tip}">{abs(p) if brief else name}</a>'
+
+def citations(refs):
+    grouped=collections.defaultdict(list)
+    for book,p in refs:grouped[book].append(p)
+    groups=[]
+    for book,ps in grouped.items():
+        labels=[]
+        for notes,values in itertools.groupby(sorted(set(ps),key=lambda p:(p<0,abs(p))),key=lambda p:p<0):
+            labels.append(', '.join(cite(book,p,i>0) for i,p in enumerate(values)))
+        groups.append('<span>'+link(books[book])+' '+', '.join(labels)+'</span>')
+    return '<p class="cites">'+' '.join(groups)+'</p>'
+
 def sources(k):
-    r=D[k]
     by=collections.defaultdict(lambda:collections.defaultdict(list))
-    for n,p in r['ref']:by[n][S[n][0][str(p)]].append(p)
+    for n,p in D[k]['ref']:by[n][chapter(n,p)].append(p)
     rows=''
-    for n,labels in by.items():
+    for n in sorted(by):
         ls=[]
-        for t,ps in labels.items():
-            caption=h(t)+' · ' if t and norm(t)!=norm(D[books[n]]['title']) and t.lower() not in ['хроники ехо','макс фрай'] else ''
-            ls.append(caption+', '.join(link(books[n],f'§ {p}',anchor='#p'+str(p)) for p in sorted(set(ps))))
+        for t,ps in by[n].items():
+            caption=h(t)+' · ' if t and t!='Примечания' else ''
+            ls.append(caption+', '.join(cite(n,p,idx>0) for idx,p in enumerate(sorted(set(ps),key=abs))))
         rows+=f'<li>{link(books[n])}<small>'+'<br>'.join(ls)+'</small></li>'
-    return '<section class="sources"><h2>Источники</h2><ul>'+rows+'</ul></section>'
+    return '<section class="sources" id="sources"><h2>Источники</h2><ul>'+rows+'</ul></section>'
+
 def more(k):
-    if not mentions[k]:return ''
-    isbook=k in books.values()
+    if not mentions[k] or D[k]['kind']=='B':return ''
     items=''
-    for i,p in sorted(mentions[k],key=lambda t:t[1] if isbook else t[0]):
-        if isbook:
-            target=i
-            note=label(D[k]['num'],p)
-        else:
-            target=books[i]
-            note=label(i,p)
-        items+='<li>'+link(target)+f'<small>{note}</small></li>'
+    for i,p in sorted(mentions[k]):
+        items+='<li>'+link(books[i])+f'<small><a href="{books[i]}.html#{anchor(p)}">{label(i,p)}</a></small></li>'
     return f'<details class="sources"><summary>Указатель упоминаний · {len(mentions[k])}</summary><p class="note">Дополнительные совпадения по именам и названиям в тексте. В списке возможны однофамильцы и упоминания в разговоре.</p><ul>{items}</ul></details>'
+
+def sidebar(k,n):
+    r=D[k]
+    groups_html=''
+    for catcode,(_,heading,_) in CATS.items():
+        ks=[i for i in related(k) if D[i]['kind']==catcode]
+        if not ks:continue
+        show=6 if len(ks)>9 else 9
+        group_links=', '.join(link(i) for i in ks[:show])
+        if len(ks)>show:
+            group_links+='<details><summary>Ещё '+str(len(ks)-show)+'</summary>'+', '.join(link(i) for i in sorted(ks[show:],key=namekey))+'</details>'
+        groups_html+=f'<section><h3><a href="{cat(catcode)}">{heading}</a></h3><div>{group_links}</div></section>'
+    also=unique(i for i in back[k] if D[i]['kind']=='B' and all(books[book]!=i for book,_ in r['ref']))
+    if also:
+        groups_html+='<section><h3>Ещё в книгах</h3>'+''.join(link(i,cls='row') for i in also)+'</section>'
+    if r['kind']=='B':
+        g,t1=groups[n]
+        nums=next(ns for s,_,ns in GROUPS if s==g)
+        morebooks=[i for i in nums if i!=n]
+        if n in (64,71,81,101):morebooks=[i for i in (64,71,81,101) if i!=n]
+        if len(morebooks)>8:
+            ix=nums.index(n);morebooks=[i for i in nums[max(0,ix-2):ix+4] if i!=n]
+        groups_html+='<section><h3><a href="'+grp(n)+'">'+h(t1)+'</a></h3>'+''.join(link(books[i],cls="row") for i in morebooks)+'</section>'
+    if not groups_html:
+        same=[x for x in related(books[n]) if x!=k]
+        if same:groups_html='<section><h3>В этой книге</h3>'+', '.join(link(i) for i in same[:8])+'</section>'
+        else:groups_html=f'<section><h3>Книга</h3>{link(books[n])}</section>'
+    if r['kind']=='L' and k.startswith(('g-', 'e-')):
+        groups_html+='<section><a class="more" href="atlas.html">Путеводитель по городам</a></section>'
+    return '<aside class="related"><div class="rule">Связанные статьи</div>'+groups_html+'</aside>'
+
+def scene_id(caption,idx):
+    return {'Биография':'bio','Характер':'character','Внешность':'appearance','Отношения':'relations',
+            'Способности':'abilities','Жители и гости':'people','События':'events',
+            'Облик и достопримечательности':'landmarks'}.get(caption,'section-'+str(idx))
+
+def contents(k):
+    if not sections[k]:return '',''
+    jumps=scenes=''
+    for idx,(title,paras) in enumerate(sections[k].items(),1):
+        aid=scene_id(title,idx)
+        jumps+=f'<li><a href="#{aid}">{h(title)}</a></li>'
+        body=''
+        for ident,refs,txt,q in paras:
+            body+=f'<div class="chunk" id="{ident}"><p class="reading">{prose(k,txt)}</p>'
+            body+=citations(refs)+quotation(q,refs)+'</div>'
+        scenes+=f'<section class="scene" id="{aid}"><h2><a href="#{aid}">{h(title)}</a></h2>{body}</section>'
+    caption='По тексту книги' if D[k]['kind']=='B' else 'Источники'
+    jumps+=f'<li><a href="#sources">{caption}</a></li>'
+    toc='<nav class="toc" aria-label="Содержание статьи"><details open><summary>Содержание</summary><ol>'+jumps+'</ol></details></nav>'
+    return toc,scenes
+
 def page(k):
     r=D[k];c=r['kind']
     slug,title,t=CATS[c]
@@ -210,70 +357,59 @@ def page(k):
         meta+=f'<b>·</b><a href="{grp(n)}">{h(r["group"])}</a>'
         trail='<p class="by">'+h(r['author'])+'</p>'
     else:
-        n,p=r['ref'][0]
+        n,p=r['lead'][0]
         meta+=f'<b>·</b>'+link(books[n])
-    grouped=''
-    for catcode,(_,heading,_) in CATS.items():
-        ks=[i for i in related(k) if D[i]['kind']==catcode]
-        if ks:
-            group_links=', '.join(link(i) for i in ks[:8])
-            if len(ks)>8:
-                group_links+='<details><summary>Ещё '+str(len(ks)-8)+'</summary>'+', '.join(link(i) for i in ks[8:])+'</details>'
-            grouped+=f'<section><h3><a href="{cat(catcode)}">{heading}</a></h3><div>{group_links}</div></section>'
-    also=unique(i for i in back[k] if D[i]['kind']=='B' and all(books[book]!=i for book,_ in r['ref']))
-    if also:
-        grouped+='<section><h3>Ещё в книгах</h3>'+''.join(link(i,cls='row') for i in also)+'</section>'
-    scenes=''
-    for caption,refs,text in r.get('episodes',[]):
-        cites=' · '.join(link(books[book],D[books[book]]['title']+' § '+str(para),anchor='#p'+str(para)) for book,para in refs)
-        scenes+=f'<section class="scene"><h2>{h(caption)}</h2><p class="reading">{prose(k,text)}</p><p class="cites">{cites}</p></section>'
-    if c=='B':
-        g,t1=groups[n]
-        nums=next(ns for s,_,ns in GROUPS if s==g)
-        morebooks=[i for i in nums if i!=n]
-        if n>63 and n in (64,71,81,101): morebooks=[i for i in (64,71,81,101) if i!=n]
-        if len(morebooks)>8:
-            ix=nums.index(n);morebooks=[i for i in nums[max(0,ix-2):ix+4] if i!=n]
-        grouped+='<section><h3><a href="'+grp(n)+'">'+h(t1)+'</a></h3>'+''.join(link(books[i],cls="row") for i in morebooks)+'</section>'
-    if not grouped:
-        same=[x for x in related(books[n]) if x!=k]
-        grouped='<section><h3>В этой книге</h3>'+', '.join(link(i) for i in same[:8])+'</section>'
+    toc,scenes=contents(k)
     moredata=''
     if c=='B' and n in DUPLICATES:
         moredata='<p class="note edition">В каталоге объединены два экземпляра этой книги. Ссылки на абзацы даны по одному из них.</p>'
-    if k=='b57':
-        moredata='<p class="note edition">В этом экземпляре после заголовка последнего рассказа Ольги Морозовой осталась только точка. Содержание рассказа в статье не приводится.</p>'
     if k=='b77':
         moredata='''<section class="scene"><h2>В другом издании</h2><p class="reading">В экземпляре из раздела «Сборники» есть ещё три главы. В «Про друзей» рассказчик вспоминает самые нелепые детские дружбы. «Про абрикотин» начинается с отцовской наливки из маленьких абрикосов, которые дома звали жердельками. В «Про девять с половиной Америк» Америка, которую в детстве считали выдумкой взрослых, соседствует с Нью-Йорком 1994 года и с будущим путешествием на машине через весь континент.</p><p class="cites">Второй экземпляр, «Сказки и истории» · § 1262–1264, 1300–1302, 1397, 1421–1422, 1430</p></section><p class="note edition">Ниже указаны абзацы издания «Миры Макса Фрая».</p>'''
+    lead_cites=citations(r['lead']) if scenes and (len(r['lead'])>1 or not r['quote']) else ''
     main=f'''<div class="wrap columns page"><article><div class="meta">{meta}</div><h1>{h(r["title"])}</h1>{trail}
         <div class="actions"><button id="save">{mark("save")}<span>В закладки</span></button><button id="copy">Скопировать ссылку</button><span id="feedback" aria-live="polite"></span></div>
-        <p class="reading">{prose(k)}</p>{quote(k)}{scenes}{moredata}{marked(k) if c=='B' else sources(k)}{more(k)}</article>
-        <aside class="related"><div class="rule">Связанные статьи</div>{grouped}</aside></div>'''
-    layout(k,r['title'],main,'books' if c=='B' else 'all',r['text'][:175])
+        <div id="intro"><p class="reading">{prose(k)}</p>{lead_cites}</div>{quote(k)}{toc}{scenes}{moredata}{marked(k) if c=='B' else sources(k)}{more(k)}</article>
+        {sidebar(k,n)}</div>'''
+    layout(k,r['title'],main,{'B':'books','M':'magic'}.get(c,'all'),r['text'][:175])
+
 def extra():
     for k,title in [('search','Результаты поиска'),('saved','Закладки')]:
-        layout(k,title,f'<section class="wrap directory"><h1>{title}</h1><p id="status" role="status"></p><ul id="results" class="list two"></ul><noscript>Для этой функции нужен JavaScript. <a href="all.html">Алфавитный указатель</a> доступен и без него.</noscript></section>')
+        layout(k,title,f'<section class="wrap directory"><h1>{title}</h1><p id="status" role="status"></p><nav id="filters" aria-label="Фильтр по категориям"></nav><ul id="results" class="list two"></ul><noscript>Для этой функции нужен JavaScript. <a href="all.html">Алфавитный указатель</a> доступен и без него.</noscript></section>')
     about=f'''<article class="wrap about"><h1>О вики</h1>
-    <p>«Фрайвики» — читательская энциклопедия по книгам Макса Фрая и связанным с ними сборникам. В ней {count(len(D))}, из них {len(books)} посвящены книгам и отдельным текстам. Здесь можно проследить судьбу персонажа, вспомнить название трактира или узнать, в каких книгах встречался знакомый предмет. В статьях раскрываются сюжетные повороты.</p>
+    <p>«Фрайвики» — читательская энциклопедия по книгам Макса Фрая. В ней {count(len(D))}, из них {len(books)} посвящены книгам и отдельным текстам. Здесь можно проследить судьбу персонажа, вспомнить название трактира или узнать, в каких книгах встречался знакомый предмет. В статьях раскрываются сюжетные повороты.</p>
     <h2 id="sources">Как найти источник</h2>
-    <p>Статьи написаны по основному тексту книг. Цитаты выделены курсивом и сверены с изданиями FB2. После названия книги указаны раздел, если он размечен, и номер абзаца. Например, <a href="b1.html#p28">«Чужак», § 28</a> ведёт к месту в указателе, откуда можно перейти к статьям об этом эпизоде.</p>
-    <p>Нумерация начинается с единицы в первой части FB2 с текстом книги. Считаются непустые абзацы, строки заголовков, подзаголовки, стихотворные строки и подписи. Оформление и сноски в отдельных разделах в счёт не входят. В другом издании номера могут отличаться.</p>
-    <p>«Источники» указывают на эпизоды, использованные в статье. В трёх циклах Ехо и в «Тяжёлом свете Куртейна» есть также автоматический указатель упоминаний. Он показывает дополнительные совпадения по именам и названиям без оценки роли в сюжете.</p>
+    <p>После каждого разбора указаны книга и номера абзацев. Например, <a href="b1.html#p28">«Чужак», § 28</a> ведёт к месту в указателе книги. Там перечислены статьи, в которых разобран эпизод. Ссылка ведёт к соответствующему фрагменту статьи. Если в названии раздела стоит «Примечания», номер относится к авторской сноске.</p>
+    <p>Нумерация начинается с единицы в первой части FB2 с текстом книги. Считаются непустые абзацы, строки заголовков, подзаголовки, стихотворные строки и подписи. Оформление и сноски в отдельных разделах в этот счёт не входят. В другом издании номера могут отличаться.</p>
+    <p>Короткие цитаты выделены курсивом и сверены с текстом. Если персонажи по-разному вспоминают событие или расходятся в объяснениях, в статье можно сравнить их версии. Так, описание <a href="m-speech.html">Безмолвной речи</a> в «Чужаке» и примечание в «Обжоре-хохотуне» указывают разные ступени Белой магии.</p>
+    <p>В трёх циклах Ехо и в «Тяжёлом свете Куртейна» есть также автоматический указатель упоминаний. Он показывает дополнительные совпадения по именам и названиям. В их числе могут быть однофамильцы и упоминания в разговоре.</p>
     <h2>Состав библиотеки</h2>
-    <p>Из каталога исключены «Сказки старого Вильнюса». Повторные экземпляры одной книги объединены. Два варианта финала «Тяжёлого света Куртейна» и обе версии «Гнёзд Химер» можно открыть по отдельности. Названия разделов каталога помогают ориентироваться в собрании.</p>
-    <p>В антологиях есть рассказы разных авторов. Отдельно собраны <a href="books.html#authors">«Лабиринты Макса Фрая»</a> с книгами других писателей. В статьях разобраны выбранные герои и эпизоды. Сторонние путеводители и пересказы не использовались.</p>
+    <p>В каталоге остались тексты, у которых единственным автором указан Макс Фрай. Коллективные антологии, книги в соавторстве и произведения других писателей в каталог не входят. В сборниках разобраны выбранные рассказы. Повторные экземпляры одной книги объединены. Два варианта финала «Тяжёлого света Куртейна» и обе версии «Гнёзд Химер» можно открыть по отдельности.</p>
+    <p><a href="atlas.html">Путеводитель по городам</a> собирает рассказы о местах, их жителях и событиях. В разделе <a href="magic.html">«Магия»</a> есть статьи об Истинной и Очевидной магии, об отдельных способностях, заклятиях и ограничениях Кодекса Хрембера.</p>
     <h2>Поиск и закладки</h2><p>Нажмите <kbd>/</kbd>, чтобы перейти к поиску. Он учитывает варианты имён, названия циклов и текст статей. Буквы «е» и «ё» равнозначны. Закладки хранятся в этом браузере.</p>
     </article>'''
     layout('about','О вики',about)
 def main():
-    home();library();categories();extra()
+    home();library();categories();magic();atlas();extra()
     index=[]
     for k,r in D.items():
         page(k)
         label=CATS[r['kind']][2]
-        book=r.get('group') or D[books[r['ref'][0][0]]]['title']
+        book=r.get('group') or D[books[r['lead'][0][0]]]['title']
         desc=' · '.join([label,book])
-        index.append([k,r['title'],desc,' '.join(r['alias']+[r.get('author','')]),r['text']+' '+' '.join(text for _,_,text in r.get('episodes',[]))])
-    (OUT/'assets'/'index.js').write_text('window.entries='+json.dumps(index,ensure_ascii=False,separators=(',',':'))+';\n')
+        text=[['intro',r['text']+' '+r['quote']]]
+        for idx,(heading,paras) in enumerate(sections[k].items(),1):
+            text.append([scene_id(heading,idx),heading+' — '+' '.join(txt+' '+q for _,_,txt,q in paras)])
+        index.append([k,r['title'],desc,' '.join(unique(r['alias']+FORMS[k]+[r.get('author','')])),text,r['kind']])
+    catalog=[r[:4]+['',r[5]] for r in index]
+    bodies={r[0]:r[4] for r in index}
+    for path,var,data in [('catalogue','entries',catalog),('index','articleBodies',bodies)]:
+        (OUT/'assets'/f'{path}.js').write_text('window.'+var+'='+json.dumps(data,ensure_ascii=False,separators=(',',':'))+';\n')
+    # Prune only pages written by this generator, identified by their own page key.
+    fixed={'index','search','about','saved','all','atlas',*(slug for slug,_,_ in CATS.values())}
+    for path in OUT.glob('*.html'):
+        if path.stem not in D and path.stem not in fixed:
+            old=path.read_text()
+            if f'<body data-page="{path.stem}"' in old and '· Фрайвики</title>' in old:
+                path.unlink()
     print(len(D),'entries',collections.Counter(d['kind'] for d in D.values()))
 if __name__=='__main__':main()
