@@ -2,7 +2,7 @@
 from html.parser import HTMLParser
 from pathlib import Path
 from collections import Counter
-import re
+import re,json
 from catalogue import ROOT, records
 
 class Inspector(HTMLParser):
@@ -37,6 +37,11 @@ def check():
         pages[path.name]=p
     assert len(pages)==len(docs)+12
     for key in docs:assert key+'.html' in pages
+    for key,headings in json.loads((ROOT/'research/anchors.json').read_text()).items():
+        for heading,(section,*entries) in headings.items():
+            expected={section,*('entry-'+str(i) for i in entries)}
+            missing=expected-pages[key+'.html'].ids
+            assert not missing,(key,heading,missing)
     for page,p in pages.items():
         for url in p.urls:
             target,_,frag=url.partition('#')

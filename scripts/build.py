@@ -32,12 +32,23 @@ marks=collections.defaultdict(lambda: collections.defaultdict(list))
 mentions=collections.defaultdict(list)
 sections=collections.defaultdict(dict)
 source_dest={}
+published=json.loads((ROOT/'research/anchors.json').read_text())
+
+def new_id(title,pos=0):
+    return hashlib.sha256(f'{title}|{pos}'.encode()).hexdigest()[:12]
+
+# Keep links from the first edition working when a new chapter is inserted.
+def entry_id(key,title):
+    pos=1+len(sections[key].get(title,[]))
+    previous=published.get(key,{}).get(title,[])
+    return 'entry-'+(str(previous[pos]) if pos<len(previous) else new_id(title,pos))
+
 for key,r in D.items():
     for k in r['links']:
         assert k in D and key!=k,(key,k)
         back[k].append(key)
-    for idx,(title,refs,body,q) in enumerate(r.get('episodes',[]),1):
-        aid='entry-'+str(idx)
+    for title,refs,body,q in r.get('episodes',[]):
+        aid=entry_id(key,title)
         sections[key].setdefault(title,[]).append((aid,refs,body,q))
         for n,p in refs:
             source_dest.setdefault((key,n,p),aid)
@@ -45,6 +56,18 @@ for key,r in D.items():
         assert eligible(n,p) and str(p) in S[n][0],(n,p,key)
         if key!=books[n]:back[books[n]].append(key)
         marks[n][p].append(key)
+
+# Source order for books. Opening paragraphs may refer to a different volume.
+for n,key in books.items():
+    def first_passage(title):
+        return next((p for _,refs,_,_ in sections[key][title] for book,p in refs
+                     if book==n and p>0),float('inf'))
+    sections[key]={t:sections[key][t] for t in sorted(sections[key],key=first_passage)}
+for line in (ROOT/'research/order.tsv').read_text().splitlines():
+    if not line or line.startswith('#'):continue
+    key,*order=line.split('|')
+    assert len(set(order))==len(order) and set(order)<=sections[key].keys(),line
+    sections[key]={t:sections[key][t] for t in order} | sections[key]
 for n,(labels,found) in S.items():
     for k,p in found.items():
         if k not in back[books[n]] and k not in D[books[n]]['links']:
@@ -344,16 +367,17 @@ def sidebar(k,n):
         groups_html+='<section><a class="more" href="atlas.html">Путеводитель по городам</a></section>'
     return '<aside class="related"><div class="rule">Связанные статьи</div>'+groups_html+'</aside>'
 
-def scene_id(caption,idx):
+def scene_id(key,caption):
+    if caption in published.get(key,{}):return published[key][caption][0]
     return {'Биография':'bio','Характер':'character','Внешность':'appearance','Отношения':'relations',
             'Способности':'abilities','Жители и гости':'people','События':'events',
-            'Облик и достопримечательности':'landmarks'}.get(caption,'section-'+str(idx))
+            'Облик и достопримечательности':'landmarks'}.get(caption,'section-'+new_id(caption))
 
 def contents(k):
     if not sections[k]:return '',''
     jumps=scenes=''
-    for idx,(title,paras) in enumerate(sections[k].items(),1):
-        aid=scene_id(title,idx)
+    for title,paras in sections[k].items():
+        aid=scene_id(k,title)
         jumps+=f'<li><a href="#{aid}">{h(title)}</a></li>'
         body=''
         for ident,refs,txt,q in paras:
