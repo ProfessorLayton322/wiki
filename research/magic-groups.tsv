@@ -1,6 +1,9 @@
-rules|Сила, ступени и ограничения|m-heart,m-reverse,m-grades,m-white,m-black,m-soil,m-hermits,m-net,m-web,m-architect
-journeys|Переходы между Мирами|m-shadow,m-time,m-step,m-gap,m-rider,m-guard,m-trails
+rules|Сила, ступени и ограничения|m-heart,m-reverse,m-grades,m-white,m-black,m-soil,m-hermits,m-net,m-web,m-architect,m-forest
+journeys|Переходы между Мирами|m-shadow,m-time,m-step,m-gap,m-rider,m-guard,m-trails,m-hecate
 dreams|Сновидения и наваждения|m-dream,m-menin-dream,m-game,m-eternal,m-apparition,m-lonely,m-ahol,m-doperst,m-fetan,m-blue,m-empty,m-brick,m-perfect,m-ghosts,m-morok,m-colored,m-finddream,m-palace,m-prophetic,m-palacefear
-gifts|Восприятие и облик|m-speech,m-face,m-scent,m-maker,m-second,m-personal-shadow,m-double,m-exchange,m-watcher,m-border,m-memory,m-gates,m-music,m-read,m-body,m-renew,m-pursuit,m-dust,m-fatespade
-spells|Заклятия и талисманы|m-simple,m-sphere,m-curse,m-return,m-ban,m-scourge,m-small-call,m-great-call,m-drimmeh,m-name,m-kings,m-swap,m-horrun,m-silence,m-grief,m-form,m-izamon,m-skywriting,m-yarr,m-hamarr,m-tuirriba,m-track
+gifts|Восприятие и облик|m-speech,m-face,m-scent,m-maker,m-second,m-personal-shadow,m-double,m-exchange,m-watcher,m-border,m-memory,m-gates,m-music,m-read,m-body,m-renew,m-pursuit,m-dust,m-fatespade,m-desert
+spells|Заклятия и талисманы|m-simple,m-sphere,m-curse,m-return,m-ban,m-scourge,m-small-call,m-great-call,m-drimmeh,m-name,m-kings,m-swap,m-horrun,m-silence,m-grief,m-form,m-izamon,m-skywriting,m-yarr,m-hamarr,m-tuirriba,m-track,m-charm
 promise|Обеты и благословения|m-vow,m-blessing
+homana|Чудеса Хоманы|m-rightfire,m-winds
+runes|Руны Одина|m-eiwaz,m-wyrd
+nakh|«Жалобная книга»|m-nakh,m-sign
