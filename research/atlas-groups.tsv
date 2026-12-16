@@ -1,12 +1,26 @@
 kingdom|Ехо и города Королевства|e-echo,e-kettari,e-gazhin,e-numbana,g-gurigga,g-uttari,g-vukinah,g-pshorri,g-avi,g-gogin
+banks|Хурон, мосты и острова|e-river,e-comb,e-royalbridge,e-rulh,e-bridge,e-iafah,e-dogbridge,e-pier,e-holomi,e-cell
+streets|Улицы и площади Ехо|e-pots,e-house,e-coins,e-seventh,e-clouds,e-square,e-bubble,e-pendulums,e-gloom,e-singingfish,e-dusk,e-northwest,e-scandal,e-wonderstreet,e-melifarohome,e-waste
+echo-food|Трактиры и пекарни Ехо|e-bunba,e-cats,e-hrest,e-thorn,e-fountain,e-buns,e-rageskel,e-happyskels,e-kimarinn,e-joy,e-winds,e-rain,e-irashi,e-soup,e-sallari
+echo-homes|Дома, сады и особняки|e-irensogarden,e-brinahome,e-perfumer,e-towerhouse,e-banc-house,e-funnyhouse,e-opera,e-orange,e-kauni,e-mokki,e-thornsmanor
+echo-public|Достопримечательности Ехо|e-grandma,e-petts,e-asylum,e-antiques,e-shows,e-furry,e-palace
+neighbors|Кеттари и Гажин|e-rural,e-mier,e-derev,e-island,e-cloakinn,e-greyhouse
+lands|Земли и владения|e-kingdom,e-vuk,g-hotta,e-kutyk,e-swamp,e-murimah,e-wrath,e-magawa,e-munto,e-anmokari
 road|По дорогам из Ехо|g-aho,g-cheli,g-chinfaro,g-avala,g-bogni,g-avalati,g-nunda,g-dualonni,g-bokli
 coast|Соседи Нумбаны и приморские курорты|g-rivvi,g-vuvakki,g-otli,g-whitebeaches,g-kullari
-uanduk|Уандук и Красная пустыня|g-kaputta,g-kumon,g-gurhaba,g-valmohi,g-cherhavla,e-harumba,g-achinadda,g-sharishita,g-ayashaya,g-haikshi
+uanduk|Уандук и Красная пустыня|g-kaputta,g-kumon,g-gurhaba,g-valmohi,g-cherhavla,e-harumba,g-achinadda,g-sharishita,g-ayashaya,g-haikshi,e-hmiro,e-pain
 ports|Порты и границы|g-dzhavura,g-atosha,g-larika,e-izamon,g-tsakaisysa,e-traveller,e-izborder,g-kveho,g-kuankuroh
 tubur|Города Тубура|g-sois,g-oigri,g-toyli,g-ves,g-oina,g-aine
 legends|Рассказы о дальних землях|g-vovulah,g-shaneri,g-sallari
+further|Дальние страны и моря|e-tubur,e-arvaroh,e-ishma,e-summoni,e-tulan,e-urder,e-yohlima
+worlds|Другие Миры и переходы|e-maze,e-humgat,e-dark,e-timebridge,e-city,e-grounds,e-library,e-morok,e-spider,e-beaches,e-shelter,e-salon
 dreams|Города на границе снов|g-shamhum,g-klevenklohh,g-leyn,e-mormora,e-quiet
 train|За окнами поезда Агаты|g-drubattan,g-hel-utoman,g-avusharoya,g-algossa,g-shani-meroy,g-dabulti,g-shagoni,g-shamborhan,g-ruvai,g-shal-unavan,g-uffatta,e-sombayi,e-shirru,e-shuayi,e-loya,e-choba,e-arcrua,e-zuy
 passage|Из Эль-Ютокана в Чайноххи|g-el-yutokan,e-boulevard,e-chain
 homana|Хомана|e-algan,e-altaon,e-ebenhouse,g-sbo,g-koido,g-bondoh,g-stramoduby,g-amma
 earth|Земля и владения богов|e-berlin,g-newyork,g-mexico,g-erfurt,g-asgard
+curtain|Вильнюс, Вильно и миры Куртейна|v-vilnius,v-uzupis,v-office,c-sthome,c-cafe,c-cats,c-jhome,v-other,c-vilno,c-square,v-beacon,v-ellival,c-house,c-north
+key|По следам ключа|c-savicke,k-prague,c-nerudova,c-krakow
+travel|Встречи в пути|w-nancy,w-krakow,w-civita,w-masoala,w-esplanade,w-hill,w-vienna,w-villa
+myth|От Итаки до Ирали|w-troy,w-ithaca,w-acheron,w-crystal,w-iraly,w-square,w-cabinet
+stories|Адреса из рассказов|a-library,a-flat,a-station,w-park,w-tower,w-roof

@@ -2,6 +2,20 @@
 (() => {
   const page = document.body.dataset.page;
   const $ = id => document.getElementById(id);
+  const routes = $('route-menu');
+  if(routes){
+    const small=matchMedia('(max-width:850px)');
+    const placeMenu=()=>{routes.open=!small.matches||location.hash==='#route-menu';};
+    placeMenu();
+    small.addEventListener('change',placeMenu);
+    addEventListener('hashchange',()=>{
+      if(location.hash==='#route-menu'){
+        routes.open=true;
+        routes.scrollIntoView();
+        routes.querySelector('summary').focus({preventScroll:true});
+      }
+    });
+  }
   const input = $('q'), hints = $('matches'), index = window.entries;
   const ru = s => s.toLowerCase().replaceAll('ё', 'е').replace(/[^a-zа-я0-9]+/g,' ').trim();
   const latinLookalikes = {'a':'а','c':'с','e':'е','k':'к','m':'м','o':'о','p':'р','t':'т','x':'х','y':'у'};
@@ -122,6 +136,50 @@
     filter();
   }
   const lookup=new Map(index.map((row,i)=>[row[0],normalized[i][3]]));
+  // Use the chapter titles and the aliases of each referring article.
+  function contextFinder(){
+    const area=$('elsewhere');
+    if(!area)return;
+    const items=[...area.querySelectorAll('li')];
+    if(items.length<10)return;
+    const rows=items.map(node=>{
+      const key=node.querySelector('a').getAttribute('href').split('.')[0];
+      return {node,words:variants(node.querySelector("a").textContent+" "+node.querySelector("small").textContent+' '+(lookup.get(key)||''))};
+    });
+    const form=document.createElement('div');
+    form.className='finder';
+    form.innerHTML='<label for="ref-filter">Поиск по связанным статьям</label>'+
+      '<input id="ref-filter" type="search" autocomplete="off" placeholder="Название статьи или раздела">'+
+      '<div><output for="ref-filter" aria-live="polite"></output><button type="button">Сбросить</button></div>';
+    area.querySelector('ul').before(form);
+    const field=form.querySelector('input'), clear=form.querySelector('button');
+    function filter(){
+      const wanted=terms(field.value);
+      let found=0;
+      for(const row of rows){
+        row.node.hidden=!wanted.every(word=>row.words.includes(word));
+        if(!row.node.hidden)found++;
+      }
+      form.querySelector('output').textContent=found?'Показано '+found+' из '+rows.length:'Совпадений нет';
+      clear.hidden=!field.value;
+    }
+    function reset(){
+      field.value='';
+      filter();
+      field.focus();
+    }
+    clear.addEventListener('click',reset);
+    field.addEventListener('input',filter);
+    field.addEventListener('keydown',e=>{
+      if(e.key==='Escape'){e.preventDefault();reset();}
+      if(e.key==='Enter'){
+        const row=rows.find(r=>!r.node.hidden);
+        if(row)row.node.querySelector('a').focus();
+      }
+    });
+    filter();
+  }
+  contextFinder();
   passageFinder();
   showPassage();
   function search(s) {

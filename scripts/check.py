@@ -3,7 +3,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from collections import Counter
 import re,json
-from catalogue import ROOT, records
+from catalogue import ROOT, records, CATS
 
 class Inspector(HTMLParser):
     def __init__(self):
@@ -36,7 +36,16 @@ def check():
         assert p.h1==1,path
         pages[path.name]=p
     assert len(pages)==len(docs)+12
-    for key in docs:assert key+'.html' in pages
+    category_urls={k:set(pages[slug+'.html'].urls) for k,(slug,_,_) in CATS.items()}
+    atlas_urls=set(pages['atlas.html'].urls)
+    for key,row in docs.items():
+        name=key+'.html'
+        kind=row['kind']
+        assert name in pages and name in category_urls[kind],name
+        if kind in ('P','B','M'):
+            assert any(a.startswith('entry-') for a in pages[name].ids), name
+        if kind=='L':
+            assert name in atlas_urls and any(u.startswith('atlas.html#') for u in pages[name].urls),name
     for key,headings in json.loads((ROOT/'research/anchors.json').read_text()).items():
         for heading,(section,*entries) in headings.items():
             expected={section,*('entry-'+str(i) for i in entries)}

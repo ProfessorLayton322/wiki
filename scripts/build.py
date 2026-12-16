@@ -111,11 +111,34 @@ def quotation(q,refs):
     return '<figure><blockquote>'+h(q)+'</blockquote><figcaption>'+ref+'</figcaption></figure>'
 def quote(k):
     return quotation(D[k]['quote'],D[k]['lead'])
-def prose(k,part=None):
+# Index only the links that really occur in the body of an article. Headings
+# come from the referring article, and each jump targets its first matching paragraph.
+context=collections.defaultdict(dict)
+formatted={}
+def format_article(k):
     row=D[k]
     pool=related(k)
     pool+=unique(i for i in [*row['links'],*(books[n] for n,p in row['ref'])] if D[i]['kind']=='B' and i!=k)
-    return text_links(k,part or row['text'],pool,D,link)
+    formatted[k,'intro']=text_links(k,row['text'],pool,D,link)
+    for title,paras in sections[k].items():
+        for ident,_,text,_ in paras:
+            def contextual_link(other,label):
+                context[other].setdefault((k,title),ident)
+                return link(other,label)
+            formatted[k,ident]=text_links(k,text,pool,D,contextual_link)
+
+def elsewhere(k):
+    if not context[k]:return ''
+    parents=collections.defaultdict(list)
+    for (parent,heading),ident in context[k].items():
+        parents[parent].append(link(parent,heading,anchor='#'+ident))
+    rows=''
+    for parent in sorted(parents,key=lambda i:(D[i]['kind']!='B',namekey(i))):
+        rows+=f'<li>{link(parent)}<small>'+', '.join(parents[parent])+'</small></li>'
+    caption='В других статьях · '+str(len(parents))
+    if len(parents)>4 or len(context[k])>6:
+        return f'<details class="sources elsewhere" id="elsewhere"><summary>{caption}</summary><ul>{rows}</ul></details>'
+    return f'<section class="sources elsewhere" id="elsewhere"><h2>В других статьях</h2><ul>{rows}</ul></section>'
 
 def search(big=False):
     ph='Поиск по книгам и статьям' if big else 'Поиск по вики'
@@ -164,7 +187,7 @@ def home():
     <div class="wrap"><nav class="categories" aria-label="Разделы вики">{cats}</nav>
     <div class="columns focus"><article>
     <div class="rule">Избранная статья</div>
-    <h2>{link(featured)}</h2><p class="reading">{prose(featured)}</p>{quote(featured)}
+    <h2>{link(featured)}</h2><p class="reading">{formatted[featured,"intro"]}</p>{quote(featured)}
     {link(featured,'Открыть статью','more')}</article>
     <aside><div class="rule">Книжные циклы</div>{shelves(6)}<a class="more" href="books.html">Все книги и сборники</a></aside></div>
     <section class="browse"><div class="rule">С чего начать</div><div class="picks">{picks}</div></section></div>'''
@@ -199,7 +222,7 @@ def magic():
     for k in ['m-true','m-obvious']:
         x=D[k]
         other='Невидимая' if k=='m-true' else 'Бытовая'
-        pairs+=f'<section><p class="eyebrow">{other}</p><h2>{link(k)}</h2><p class="reading">{prose(k)}</p></section>'
+        pairs+=f'<section><p class="eyebrow">{other}</p><h2>{link(k)}</h2><p class="reading">{formatted[k,"intro"]}</p></section>'
     body=f'''<div class="wrap directory magic"><h1>Магия <small>{len(klist('M'))}</small></h1>
     {category_tabs('magic')}<div class="pairs">{pairs}</div>
     <p class="reading magic-note">В {link('b1','«Чужаке»')} Макс объясняет разницу между двумя видами магии ещё до рассказа о первом деле. Позже он узнаёт, как меняются законы о колдовстве и почему искусство Тёмного Пути трудно отнести к одной из двух традиций.</p>
@@ -225,31 +248,31 @@ def categories():
         if code=='L':intro='<a class="guide" href="atlas.html"><strong>Путеводитель по городам</strong><span>Земли Королевства и дальние страны →</span></a>'
         layout(slug,title,f'<div class="wrap directory"><h1>{title} <small>{len(keys)}</small></h1>{category_tabs(slug)}{intro}<nav class="alphabet" aria-label="Алфавит">{jumps}</nav>{entries}</div>','all')
 
+routes=[]
+route_for={}
+for line in (ROOT/'research/atlas-groups.tsv').read_text().splitlines():
+    if not line or line.startswith('#'):continue
+    slug,name,keys=line.split('|')
+    keys=keys.split(',')
+    routes.append((slug,name,keys))
+    for k in keys:
+        assert k not in route_for,k
+        route_for[k]=(slug,name)
+assert set(route_for)==set(klist('L')),set(route_for)^set(klist('L'))
+
 def atlas():
-    groups=[]
-    for line in (ROOT/'research/atlas-groups.tsv').read_text().splitlines():
-        if not line or line.startswith('#'):continue
-        slug,name,keys=line.split('|')
-        groups.append((slug,name,keys.split(',')))
-    covered=set()
-    for _,_,keys in groups:
-        for i in keys:
-            assert D[i]['kind']=='L' and i not in covered,i
-            covered.add(i)
-    extras=[k for k in klist('L') if k.startswith('g-') and k not in covered]
-    if extras:groups.append(('further','Другие города',extras))
-    nav=''.join(f'<a href="#{s}">{h(t)}</a>' for s,t,_ in groups)
+    nav=''.join(f'<a href="#{s}">{h(t)}</a>' for s,t,_ in routes)
     directory=''
-    for slug,t,ks in groups:
+    for slug,t,ks in routes:
         entries=''
         for k in ks:
             lead=re.split(r'(?<=[.!?]) ',D[k]['text'],1)[0]
             entries+=f'<li>{link(k)}<span>{h(lead)}</span></li>'
-        directory+=f'<section id="{slug}"><h2>{h(t)} <small>{len(ks)}</small></h2><ul class="list two">{entries}</ul></section>'
+        directory+=f'<section id="{slug}"><h2>{h(t)} <small>{len(ks)}</small></h2><ul class="list two">{entries}</ul><a href="#route-menu" class="to-routes">К разделам путеводителя ↑</a></section>'
     body=f'''<div class="wrap directory travel"><div class="meta"><a href="places.html">Локации</a></div>
-    <h1>Путеводитель по городам</h1>
-    <p class="reading">От {link('e-echo')} и горного {link('e-kettari')} до городов за пределами Королевства. Для одних мест в книгах можно восстановить целый маршрут, для других сохранилось только имя или короткий рассказ путешественника.</p>
-    <div class="library"><aside><div class="rule">В путеводителе</div><nav class="routes" aria-label="Разделы путеводителя">{nav}</nav><a class="more" href="places.html">Все локации</a></aside><div>{directory}</div></div></div>'''
+    <h1>Путеводитель по городам <small>{len(route_for)}</small></h1>
+    <p class="reading">В {link('e-echo')} можно пройти от {link('e-comb','Гребня Ехо')} до трактира {link('e-bunba','«Обжора Бунба»')}, а за пределами Королевства — проследить путь поезда Агаты. Для иных мест известны лишь название да короткий рассказ путешественника.</p>
+    <div class="library"><aside><details id="route-menu" open><summary class="rule">Разделы путеводителя · {len(routes)}</summary><nav class="routes" aria-label="Разделы путеводителя">{nav}</nav></details><a class="more" href="places.html">Все локации</a></aside><div>{directory}</div></div></div>'''
     layout('atlas','Путеводитель по городам',body,'all')
 
 def library():
@@ -363,8 +386,9 @@ def sidebar(k,n):
         same=[x for x in related(books[n]) if x!=k]
         if same:groups_html='<section><h3>В этой книге</h3>'+', '.join(link(i) for i in same[:8])+'</section>'
         else:groups_html=f'<section><h3>Книга</h3>{link(books[n])}</section>'
-    if r['kind']=='L' and k.startswith(('g-', 'e-')):
-        groups_html+='<section><a class="more" href="atlas.html">Путеводитель по городам</a></section>'
+    if r['kind']=='L':
+        slug,name=route_for[k]
+        groups_html+=f'<section><h3><a href="atlas.html">Путеводитель</a></h3><a href="atlas.html#{slug}">{h(name)}</a></section>'
     return '<aside class="related"><div class="rule">Связанные статьи</div>'+groups_html+'</aside>'
 
 def scene_id(key,caption):
@@ -381,9 +405,10 @@ def contents(k):
         jumps+=f'<li><a href="#{aid}">{h(title)}</a></li>'
         body=''
         for ident,refs,txt,q in paras:
-            body+=f'<div class="chunk" id="{ident}"><p class="reading">{prose(k,txt)}</p>'
+            body+=f'<div class="chunk" id="{ident}"><p class="reading">{formatted[k,ident]}</p>'
             body+=citations(refs)+quotation(q,refs)+'</div>'
         scenes+=f'<section class="scene" id="{aid}"><h2><a href="#{aid}">{h(title)}</a></h2>{body}</section>'
+    if context[k]:jumps+='<li><a href="#elsewhere">В других статьях</a></li>'
     caption='По тексту книги' if D[k]['kind']=='B' else 'Источники'
     jumps+=f'<li><a href="#sources">{caption}</a></li>'
     toc='<nav class="toc" aria-label="Содержание статьи"><details open><summary>Содержание</summary><ol>'+jumps+'</ol></details></nav>'
@@ -410,7 +435,7 @@ def page(k):
     lead_cites=citations(r['lead']) if scenes and (len(r['lead'])>1 or not r['quote']) else ''
     main=f'''<div class="wrap columns page"><article><div class="meta">{meta}</div><h1>{h(r["title"])}</h1>{trail}
         <div class="actions"><button id="save">{mark("save")}<span>В закладки</span></button><button id="copy">Скопировать ссылку</button><span id="feedback" aria-live="polite"></span></div>
-        <div id="intro"><p class="reading">{prose(k)}</p>{lead_cites}</div>{quote(k)}{toc}{scenes}{moredata}{marked(k) if c=='B' else sources(k)}{more(k)}</article>
+        <div id="intro"><p class="reading">{formatted[k,"intro"]}</p>{lead_cites}</div>{quote(k)}{toc}{scenes}{moredata}{elsewhere(k)}{marked(k) if c=='B' else sources(k)}{more(k)}</article>
         {sidebar(k,n)}</div>'''
     layout(k,r['title'],main,{'B':'books','M':'magic'}.get(c,'all'),r['text'][:175])
 
@@ -424,6 +449,7 @@ def extra():
     <p>Нумерация начинается с единицы в первой части FB2 с текстом книги. Считаются непустые абзацы, строки заголовков, подзаголовки, стихотворные строки и подписи. Оформление и сноски в отдельных разделах в этот счёт не входят. В другом издании номера могут отличаться.</p>
     <p>В длинных указателях есть собственный поиск. Введите имя, название главы или номер абзаца. Например, в <a href="b5.html#sources">«Наваждениях»</a> по запросу «Шухша» можно найти участников каравана, а по номеру 1843 — историю о том, как река поблагодарила капитана. Нажмите Enter, чтобы перейти к первому совпадению, или Esc, чтобы снять фильтр.</p>
     <p>Короткие цитаты выделены курсивом и сверены с текстом. Если персонажи по-разному вспоминают событие или расходятся в объяснениях, в статье можно сравнить их версии. Так, описание <a href="m-speech.html">Безмолвной речи</a> в «Чужаке» и примечание в «Обжоре-хохотуне» указывают разные ступени Белой магии.</p>
+    <p>Раздел «В других статьях» ведёт к конкретным эпизодам. В длинных списках можно искать по названию статьи или раздела. Например, со страницы героя можно перейти к рассказу о нём в биографии друга или в описании места их встречи.</p>
     <p>В трёх циклах Ехо и в «Тяжёлом свете Куртейна» есть также автоматический указатель упоминаний. Он показывает дополнительные совпадения по именам и названиям. В их числе могут быть однофамильцы и упоминания в разговоре.</p>
     <h2>Состав библиотеки</h2>
     <p>В каталоге остались тексты, у которых единственным автором указан Макс Фрай. Коллективные антологии, книги в соавторстве и произведения других писателей в каталог не входят. В сборниках разобраны выбранные рассказы. Повторные экземпляры одной книги объединены. Два варианта финала «Тяжёлого света Куртейна» и обе версии «Гнёзд Химер» можно открыть по отдельности.</p>
@@ -432,6 +458,7 @@ def extra():
     </article>'''
     layout('about','О вики',about)
 def main():
+    for k in D:format_article(k)
     home();library();categories();magic();atlas();extra()
     index=[]
     for k,r in D.items():

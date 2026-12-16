@@ -7,18 +7,20 @@
 | Раздел | Статей |
 | --- | ---: |
 | [Книги](https://professorlayton322.github.io/wiki/books.html) | 60 |
-| [Персонажи](https://professorlayton322.github.io/wiki/people.html) | 315 |
-| [Локации](https://professorlayton322.github.io/wiki/places.html) | 225 |
-| [Магия](https://professorlayton322.github.io/wiki/magic.html) | 92 |
-| [Предметы](https://professorlayton322.github.io/wiki/items.html) | 94 |
+| [Персонажи](https://professorlayton322.github.io/wiki/people.html) | 322 |
+| [Локации](https://professorlayton322.github.io/wiki/places.html) | 226 |
+| [Магия](https://professorlayton322.github.io/wiki/magic.html) | 98 |
+| [Предметы](https://professorlayton322.github.io/wiki/items.html) | 96 |
 | [Организации](https://professorlayton322.github.io/wiki/groups.html) | 49 |
-| [Все статьи](https://professorlayton322.github.io/wiki/all.html) | **835** |
+| [Все статьи](https://professorlayton322.github.io/wiki/all.html) | **851** |
 
 ## С чего начать
 
 - В [биографии сэра Макса](https://professorlayton322.github.io/wiki/e-max.html) можно проследить его знакомство с Ехо, работу в Тайном Сыске, разлуку с друзьями и возвращение.
-- [Путеводитель по городам](https://professorlayton322.github.io/wiki/atlas.html) ведёт от [Кеттари](https://professorlayton322.github.io/wiki/e-kettari.html) до [Вэс Уэс Мэса](https://professorlayton322.github.io/wiki/g-ves.html) и остановок поезда Агаты.
+- В [путеводителе](https://professorlayton322.github.io/wiki/atlas.html) можно пройтись по [улицам Ехо](https://professorlayton322.github.io/wiki/atlas.html#streets), выбрать [трактир у реки](https://professorlayton322.github.io/wiki/atlas.html#echo-food), заглянуть в [Кеттари](https://professorlayton322.github.io/wiki/e-kettari.html) или проследить [маршрут поезда Агаты](https://professorlayton322.github.io/wiki/atlas.html#train).
 - В разделе о магии сопоставлены [Истинная](https://professorlayton322.github.io/wiki/m-true.html) и [Очевидная](https://professorlayton322.github.io/wiki/m-obvious.html) магия. Отдельные статьи посвящены [Тёмному Пути](https://professorlayton322.github.io/wiki/m-shadow.html), [искусству сновидений](https://professorlayton322.github.io/wiki/m-dream.html) и [Кодексу Хрембера](https://professorlayton322.github.io/wiki/e-code.html).
+
+В разделе [«В других статьях»](https://professorlayton322.github.io/wiki/e-max.html#elsewhere) название ведёт в начало статьи, а подпись рядом с ним — прямо к нужному эпизоду. В больших списках есть поиск по названию статьи или раздела.
 
 ## Источники и состав
 
