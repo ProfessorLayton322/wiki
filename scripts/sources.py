@@ -59,6 +59,9 @@ names={
 'v-jurgis':'Юргис','v-porog':r'жрец\w* Порога|культ\w* Порога',
 }
 names.update({
+'e-kiba':r'Киб(?:[аеыу]|ой) Аццах','e-kimar':r'Киб(?:[аеыу]|ой) Кимар',
+'e-nanka':r'Нанк(?:[аеуи]|ой) [ЕЁ]к\b','e-virayda':r'Нанк(?:[аеуи]|ой) Вирайд',
+'e-artist':r'Анн(?:[ауые]|ой)\b','e-ish':r'Иш\b',
 'e-manga':r'Манг(?:[аеуи]|ой) Мелифаро|с[еэ]р\w* Манг[аеиу]\b',
 'e-bahba':r'Бахб(?:[аеыу]|ой)\b','e-filo':'«Фило»','e-encyclopedia':r'Энциклопеди\w+ Мира',
 'e-henna':r'Хенн[аеыу]\b','e-hmiro':'Хмиро','e-buurahri':'Буурахри','e-summoni':r'Суммони\b',
@@ -120,6 +123,8 @@ def audit():
             text='\n'.join('' if line.startswith('# ') else line for line in lines)
             for k,pattern in names.items():
                 if k not in data or (k.startswith('v')!=(n>=37)):continue
+                if k=='e-artist' and n!=21:continue
+                if k=='e-ish' and n not in (23,27):continue
                 regex=re.compile(r'\b(?:'+pattern+')')
                 match=regex.search(text)
                 if match is None:continue

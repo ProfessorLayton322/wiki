@@ -72,6 +72,8 @@ def text_links(key,text,pool,entries,link):
         if entries[other]['kind']=='P' and m[0][0].islower():continue
         # The younger son is normally known by his surname alone. The surname
         # in his father’s or brothers’ full name should never point at him.
+        if other=='e-kiba' and re.match(r'\s+Кимар',text[m.end():]):continue
+        if other=='e-nanka' and re.match(r'\s+Вирайд',text[m.end():]):continue
         if other=='e-melifaro' and re.search(r'(?:Анчиф|Манг|Бахб)(?:[аеуыи]|ой) $',text[:m.start()]):continue
         if other=='e-filo' and k=='фило' and not is_title:continue
         used.add(other)
